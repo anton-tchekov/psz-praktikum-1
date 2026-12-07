@@ -89,13 +89,13 @@ pub fn spawn_players(used_skins: &mut HashSet<usize>,
 	if used_skins.len() < max_players &&
 		rand::gen_range(0.0, 1.0) < get_frame_time() * SPAWN_RATE
 	{
-		Player::new(used_skins, max_players, tx);
+		Player::start(used_skins, max_players, tx);
 	}
 }
 
 impl Player
 {
-	pub fn new<'a>(players: &mut HashSet<usize>,
+	pub fn start(players: &mut HashSet<usize>,
 		max_players: usize,
 		txr: &mpsc::Sender<Event>)
 	{
@@ -180,7 +180,7 @@ impl Player
 					player.walking = true;
 
 					let dir = (player.target_pos - player.pos).normalize();
-					let upd = dir * 0.02 * PLAYER_SPEED;
+					let upd = dir * INTERVAL_S * PLAYER_SPEED;
 
 					player.rot = f32::atan2(dir.x, dir.z);
 					player.pos += upd;
@@ -195,7 +195,7 @@ impl Player
 						goal_floor: player.goal_floor
 					}));
 
-				thread::sleep(Duration::from_millis(20));
+				thread::sleep(Duration::from_millis(INTERVAL_MS));
 			}
 		});
 	}
@@ -216,9 +216,9 @@ const HEAD_TEX: [Rect; 6] =
 
 const HEAD2_TEX: [Rect; 6] =
 [
-	t(32 + 8, 8, 8, 8),  t(32 + 24, 8, 8, 8),
-	t(32 + 16, 8, 8, 8), t(32 + 0, 8, 8, 8),
-	t(32 + 8, 0, 8, 8),  t(32 + 16, 0, 8, 8)
+	t(40, 8, 8, 8),  t(32 + 24, 8, 8, 8),
+	t(48, 8, 8, 8), t(32, 8, 8, 8),
+	t(40, 0, 8, 8),  t(48, 0, 8, 8)
 ];
 
 const RIGHT_LEG_TEX: [Rect; 6] =
@@ -244,9 +244,9 @@ const LEFT_LEG_TEX: [Rect; 6] =
 
 const LEFT_LEG2_TEX: [Rect; 6] =
 [
-	t(20 - 16, 52, 4, 12), t(28 - 16, 52, 4, 12),
-	t(16 - 16, 52, 4, 12), t(24 - 16, 52, 4, 12),
-	t(20 - 16, 48, 4, 4),  t(24 - 16, 48, 4, 4)
+	t(4, 52, 4, 12), t(28 - 16, 52, 4, 12),
+	t(0, 52, 4, 12), t(24 - 16, 52, 4, 12),
+	t(4, 48, 4, 4),  t(24 - 16, 48, 4, 4)
 ];
 
 const BODY_TEX: [Rect; 6] =

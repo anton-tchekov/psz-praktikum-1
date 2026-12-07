@@ -1,12 +1,10 @@
 # TODO
 
-- Cam follow one
 
 - STEP 1
-	- Cabins Store targets
-	- Drive up and down, visit all pressed in between
+	- Cam follow one player with tab
 	- Timeout Doors
-	- Visited turn off
+	- Visited turn off indicator
 
 - STEP 2
 	- Player Movement and Entering Elevators ets.

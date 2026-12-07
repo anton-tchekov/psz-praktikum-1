@@ -1,5 +1,6 @@
 use std::thread;
 use crate::player::PlayerVisual;
+use crate::cabin::CabinVisual;
 
 pub struct HallRequest
 {
@@ -18,5 +19,8 @@ pub enum Event
 	ButtonPressed(ElevatorRequest),
 	PlayerRequest(HallRequest),
 	PlayerUpdate(thread::ThreadId, PlayerVisual),
-	PlayerDespawn(thread::ThreadId)
+	PlayerDespawn(thread::ThreadId),
+	CabinRequest(usize),
+	CabinUpdate(CabinVisual),
+	CabinArrived(usize)
 }

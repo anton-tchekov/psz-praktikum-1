@@ -9,7 +9,7 @@ mod constants;
 mod event;
 
 use std::sync::mpsc;
-use std::collections::{HashSet, HashMap};
+use std::collections::{HashSet, HashMap, BTreeMap};
 
 use macroquad::prelude::*;
 use crate::event::*;
@@ -21,46 +21,21 @@ use crate::skin::*;
 use crate::render::*;
 use crate::player::*;
 
-fn manual_control(sel_cabin: &mut usize, cabins: &mut [Cabin])
-{
-	if is_key_pressed(KeyCode::Z) { *sel_cabin = 0; }
-	if is_key_pressed(KeyCode::U) { *sel_cabin = 1; }
-	if is_key_pressed(KeyCode::I) { *sel_cabin = 2; }
-
-	let mut sel_target = None;
-	if is_key_pressed(KeyCode::Key1) { sel_target = Some(0); }
-	if is_key_pressed(KeyCode::Key2) { sel_target = Some(1); }
-	if is_key_pressed(KeyCode::Key3) { sel_target = Some(2); }
-	if is_key_pressed(KeyCode::Key4) { sel_target = Some(3); }
-
-	if let Some(sel_target) = sel_target
-	{
-		let cabin = &mut cabins[*sel_cabin];
-		if cabin.state == CabinState::Stopped && cabin.target != sel_target
-		{
-			cabin.target = sel_target;
-			cabin.state = CabinState::DoorClosing;
-		}
-	}
-}
-
 #[macroquad::main("Fahrstuhl")]
 async fn main()
 {
 	let (tx, rx) = mpsc::channel();
-	let mut sel_cabin = 0;
 	let skins = load_skins().await;
-	//let mut players = Vec::with_capacity(skins.len());
 	let mut camera_params = CameraParams::new(vec3(-4.85, 7.08, -11.9), 2.65, -0.13);
-	let mut cabins: [Cabin; NUM_CABINS] = [Cabin::new(0), Cabin::new(1), Cabin::new(2)];
+	let mut cabins: [mpsc::Sender<Event>; NUM_CABINS] =
+		std::array::from_fn(|i| Cabin::start(i, &tx));
+
 	let mut floors: [Floor; NUM_FLOORS] = [Floor::new(); NUM_FLOORS];
-	for i in 0..NUM_CABINS
-	{
-		floors[0].doors[i] = 0.0;
-	}
+	floors[0].doors.fill(0.0);
 
 	let mut used_skins = HashSet::new();
 	let mut player_visuals = HashMap::new();
+	let mut cabin_visuals = BTreeMap::new();
 
 	rand::srand(macroquad::miniquad::date::now() as _);
 	loop
@@ -76,9 +51,7 @@ async fn main()
 			camera_params.yaw.to_degrees(), camera_params.pitch.to_degrees()),
 			10.0, 100.0, 24.0, WHITE);
 
-		print_cabin_queue(&cabins);
-
-		manual_control(&mut sel_cabin, &mut cabins);
+		cabin_print_targets(cabin_visuals.values());
 
 		while let Ok(event) = rx.try_recv()
 		{
@@ -87,43 +60,58 @@ async fn main()
 				Event::PlayerRequest(hall_req) =>
 				{
 					let floor = &mut floors[hall_req.from];
-					if hall_req.up
+					if hall_req.up && !floor.indicator_up_on
 					{
-						if !floor.indicator_up_on
-						{
-							floor.indicator_up_on = true;
-							cabins_add_request(hall_req.from, hall_req.up, &mut cabins);
-						}
+						floor.indicator_up_on = true;
+						cabins_add_request(hall_req.from, hall_req.up,
+							cabin_visuals.values(), &mut cabins);
 					}
-					else
+					else if !hall_req.up && !floor.indicator_up_on
 					{
-						if !floor.indicator_down_on
-						{
-							floor.indicator_down_on = true;
-							cabins_add_request(hall_req.from, hall_req.up, &mut cabins);
-						}
+						floor.indicator_down_on = true;
+						cabins_add_request(hall_req.from, hall_req.up,
+							cabin_visuals.values(), &mut cabins);
 					}
-				},
+				}
 				Event::ButtonPressed(elevator_req) =>
 				{
-					cabins[elevator_req.cabin].add_queue(elevator_req.to);
-				},
+					let _ = cabins[elevator_req.cabin].send(
+						Event::CabinRequest(elevator_req.to));
+				}
 				Event::PlayerUpdate(thread_id, visual) =>
 				{
 					player_visuals.insert(thread_id, visual);
-				},
+				}
 				Event::PlayerDespawn(thread_id) =>
 				{
 					player_visuals.remove(&thread_id);
 				}
+				Event::CabinUpdate(cabin) =>
+				{
+					if cabin.state == CabinState::DoorClosing
+					{
+						floors[cabin.from].doors[cabin.id] = cabin.door;
+					}
+
+					if cabin.state == CabinState::DoorOpening
+					{
+						floors[cabin.target].doors[cabin.id] = cabin.door;
+					}
+
+					cabin_visuals.insert(cabin.id, cabin);
+				}
+				Event::CabinArrived(floor) =>
+				{
+
+				}
+				_ => {}
 			}
 		}
 
 		spawn_players(&mut used_skins, skins.len(), &tx);
-		update_cabins(&mut cabins, &mut floors);
 
 		camera_params.update();
-		draw_scene(&cabins, &floors);
+		draw_scene(cabin_visuals.values(), &floors);
 		draw_players(player_visuals.values(), &skins);
 		set_default_camera();
 		next_frame().await

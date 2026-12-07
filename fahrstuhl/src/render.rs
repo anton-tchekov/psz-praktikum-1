@@ -132,7 +132,8 @@ pub fn draw_digit(pos: Vec3, color: Color, digit: usize, size: f32)
 	if segments & (1 << 6) != 0 { draw_cube_colored(pos + vec3(f, q - f, 0.0), h, color); }
 }
 
-pub fn draw_scene(cabins: &[Cabin], floors: &[Floor])
+pub fn draw_scene<'a>(cabins: impl IntoIterator<Item = &'a CabinVisual>,
+	floors: &[Floor])
 {
 	for (i, floor) in floors.iter().enumerate().take(NUM_FLOORS)
 	{
@@ -170,9 +171,9 @@ pub fn draw_scene(cabins: &[Cabin], floors: &[Floor])
 		draw_digit(vec3(1.3, y + 1.0, FLOOR_D - 0.1), WHITE, i + 1, 0.3);
 	}
 
-	for (i, cabin) in cabins.iter().enumerate()
+	for cabin in cabins
 	{
-		draw_elevator(vec3(i as f32 * CABIN_STEP + WALL, cabin.y, FLOOR_D + GAP),
+		draw_elevator(vec3(cabin.id as f32 * CABIN_STEP + WALL, cabin.y, FLOOR_D + GAP),
 			cabin.door);
 	}
 }

@@ -28,3 +28,6 @@ pub const FLOOR_HEIGHT: f32 = 3.0;
 
 pub const FLOOR_D: f32 = 3.0;
 pub const DOOR_X: f32 = WIDTH / 6.0;
+
+pub const INTERVAL_MS: u64 = 20;
+pub const INTERVAL_S: f32 = INTERVAL_MS as f32 / 1000.0;

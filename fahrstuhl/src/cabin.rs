@@ -1,7 +1,10 @@
-use std::collections::VecDeque;
+use std::thread;
+use std::sync::mpsc;
+use std::time::Duration;
 use macroquad::prelude::*;
-use crate::floor::*;
+use ::rand::seq::SliceRandom;
 use crate::constants::*;
+use crate::Event;
 
 #[derive(Copy, Clone, PartialEq)]
 pub enum CabinState
@@ -21,123 +24,223 @@ pub struct Cabin
 	pub from: usize,
 	pub target: usize,
 	pub state: CabinState,
-	pub queue: VecDeque<usize>
+	pub move_up: bool,
+	pub floor_flags: u32
+}
+
+pub struct CabinVisual
+{
+	pub id: usize,
+	pub y: f32,
+	pub door: f32,
+	pub from: usize,
+	pub target: usize,
+	pub state: CabinState,
+	pub move_up: bool,
+	pub floor_flags: u32
 }
 
 impl Cabin
 {
-	pub fn new(id: usize) -> Self
+	fn go(&mut self, to: usize)
 	{
-		Self
-		{
-			id,
-			y: 0.0,
-			door: 0.0,
-			from: 0,
-			target: 0,
-			state: CabinState::Stopped,
-			queue: VecDeque::new()
-		}
+		self.target = to;
+		self.state = CabinState::DoorClosing;
 	}
 
-	pub fn update(&mut self, floors: &mut [Floor])
+	pub fn start(id: usize, txr: &mpsc::Sender<Event>) -> mpsc::Sender<Event>
 	{
-		let t = get_frame_time();
-		match self.state
+		let (tx_c, rx_c) = mpsc::channel();
+		let tx = txr.clone();
+		thread::spawn(move ||
 		{
-			CabinState::Stopped => {},
-			CabinState::DoorClosing =>
+			let mut cabin = Cabin
 			{
-				self.door += DOOR_SPEED * t;
-				if self.door >= 1.0
-				{
-					self.door = 1.0;
-					self.state = CabinState::Moving;
-				}
+				id,
+				y: 0.0,
+				door: 0.0,
+				from: 0,
+				target: 0,
+				state: CabinState::Stopped,
+				move_up: true,
+				floor_flags: 0
+			};
 
-				floors[self.from].doors[self.id] = self.door;
-			},
-			CabinState::DoorOpening =>
+			loop
 			{
-				self.door -= DOOR_SPEED * t;
-				if self.door <= 0.0
+				while let Ok(event) = rx_c.try_recv()
 				{
-					self.door = 0.0;
-					self.state = CabinState::Stopped;
-					self.from = self.target;
-				}
-
-				floors[self.target].doors[self.id] = self.door;
-			},
-			CabinState::Moving =>
-			{
-				let target_y = self.target as f32 * FLOOR_HEIGHT;
-				if self.y < target_y
-				{
-					self.y += CABIN_SPEED * t;
-					if self.y >= target_y
+					match event
 					{
-						self.y = target_y;
-						self.state = CabinState::DoorOpening;
+						Event::CabinRequest(floor) =>
+						{
+							cabin.floor_flags |= 1 << floor;
+						}
+						_ => {}
 					}
 				}
-				else if self.y > target_y
+
+				match cabin.state
 				{
-					self.y -= CABIN_SPEED * t;
-					if self.y <= target_y
+					CabinState::Stopped =>
 					{
-						self.y = target_y;
-						self.state = CabinState::DoorOpening;
+						let mut closest_up = None;
+						let mut closest_down = None;
+						for i in (cabin.from + 1)..NUM_FLOORS
+						{
+							if cabin.floor_flags & (1 << i) != 0
+							{
+								closest_up = Some(i);
+								break;
+							}
+						}
+
+						for i in (0..cabin.from).rev()
+						{
+							if cabin.floor_flags & (1 << i) != 0
+							{
+								closest_down = Some(i);
+								break;
+							}
+						}
+
+						if cabin.move_up
+						{
+							if let Some(c_up) = closest_up
+							{
+								cabin.go(c_up);
+							}
+							else if let Some(c_down) = closest_down
+							{
+								cabin.go(c_down);
+							}
+						}
+						else
+						{
+							if let Some(c_down) = closest_down
+							{
+								cabin.go(c_down);
+							}
+							else if let Some(c_up) = closest_up
+							{
+								cabin.go(c_up);
+							}
+						}
+					}
+					CabinState::DoorClosing =>
+					{
+						cabin.door += DOOR_SPEED * INTERVAL_S;
+						if cabin.door >= 1.0
+						{
+							cabin.door = 1.0;
+							cabin.state = CabinState::Moving;
+						}
+					}
+					CabinState::DoorOpening =>
+					{
+						cabin.door -= DOOR_SPEED * INTERVAL_S;
+						if cabin.door <= 0.0
+						{
+							cabin.floor_flags &= !(1 << cabin.target);
+							cabin.door = 0.0;
+							cabin.state = CabinState::Stopped;
+							cabin.from = cabin.target;
+							let _ = tx.send(Event::CabinArrived(cabin.target));
+						}
+					}
+					CabinState::Moving =>
+					{
+						let target_y = cabin.target as f32 * FLOOR_HEIGHT;
+						if cabin.y < target_y
+						{
+							cabin.move_up = true;
+							cabin.y += CABIN_SPEED * INTERVAL_S;
+							if cabin.y >= target_y
+							{
+								cabin.y = target_y;
+								cabin.state = CabinState::DoorOpening;
+							}
+						}
+						else if cabin.y > target_y
+						{
+							cabin.move_up = false;
+							cabin.y -= CABIN_SPEED * INTERVAL_S;
+							if cabin.y <= target_y
+							{
+								cabin.y = target_y;
+								cabin.state = CabinState::DoorOpening;
+							}
+						}
 					}
 				}
+
+				let _ = tx.send(Event::CabinUpdate(
+					CabinVisual
+					{
+						id: cabin.id,
+						y: cabin.y,
+						door: cabin.door,
+						from: cabin.from,
+						target: cabin.target,
+						state: cabin.state,
+						move_up: cabin.move_up,
+						floor_flags: cabin.floor_flags
+					}));
+
+				thread::sleep(Duration::from_millis(INTERVAL_MS));
 			}
-		}
-	}
+		});
 
-	pub fn add_queue(&mut self, floor: usize)
-	{
-		if self.queue.back() != Some(&floor)
-		{
-			self.queue.push_back(floor);
-		}
+		tx_c
 	}
 }
 
-pub fn update_cabins(cabins: &mut [Cabin], floors: &mut [Floor])
-{
-	for cabin in cabins.iter_mut()
-	{
-		cabin.update(floors);
-	}
-}
-
-pub fn cabins_add_request(floor: usize, dir: bool, cabins: &mut [Cabin])
+pub fn cabins_add_request<'a>(floor: usize, dir: bool,
+	visuals: impl IntoIterator<Item = &'a CabinVisual>,
+	cabins: &mut [mpsc::Sender<Event>])
 {
 	let mut closest = 0;
+	let mut min_goals = 1000;
 	let mut min_dist = 1000.0;
-	for (i, cabin) in cabins.iter().enumerate()
+	let mut vs: Vec<&'a CabinVisual> = visuals.into_iter().collect();
+	vs.shuffle(&mut ::rand::rng());
+	for visual in vs
 	{
-		let elev_dir = cabin.target > cabin.from;
+		if visual.floor_flags & (1 << floor) != 0
+		{
+			return;
+		}
+
+		let elev_dir = visual.target > visual.from;
 		let dir_penalty = if dir != elev_dir { 1.0 } else { 0.0 };
-		let dist = ((cabin.y / FLOOR_HEIGHT) - (floor as f32)).abs() + dir_penalty;
-		if dist < min_dist
+		let dist = ((visual.y / FLOOR_HEIGHT) - (floor as f32)).abs() + dir_penalty;
+		let goals = visual.floor_flags.count_ones();
+		if dist < min_dist || (dist == min_dist && goals < min_goals)
 		{
 			min_dist = dist;
-			closest = i;
+			min_goals = goals;
+			closest = visual.id;
 		}
 	}
 
-	cabins[closest].add_queue(floor);
+	let _ = cabins[closest].send(Event::CabinRequest(floor));
 }
 
-pub fn print_cabin_queue(cabins: &[Cabin])
+pub fn cabin_print_targets<'a>(visuals: impl IntoIterator<Item = &'a CabinVisual>)
 {
 	let mut y = 130.0;
-	for (i, cabin) in cabins.iter().enumerate()
+	for cabin in visuals
 	{
-		draw_text(format!("Cabin {}: {:?}", i, cabin.queue),
-			10.0, y, 24.0, WHITE);
+		let mut s = String::new();
+		for bit in 0..NUM_FLOORS
+		{
+			if cabin.floor_flags & (1 << bit) != 0
+			{
+				s += &format!(" [{}]", bit + 1);
+			}
+		}
 
+		draw_text(format!("Cabin {}: {}", cabin.id, s), 10.0, y, 24.0, WHITE);
 		y += 30.0;
 	}
 }
