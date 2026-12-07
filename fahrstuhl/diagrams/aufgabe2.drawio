@@ -1,0 +1,201 @@
+<mxfile host="app.diagrams.net" pages="3">
+  <diagram name="Kabine (Z1)" id="Su_Nuxs5Ue3Je9AD2Ucc">
+    <mxGraphModel dx="1097" dy="940" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="z1-frame" parent="1" style="shape=umlFrame;whiteSpace=wrap;html=1;width=140;height=26;boundedLbl=1;verticalAlign=middle;align=left;spacingLeft=6;fontStyle=1;" value="stm Kabine (Z1)" vertex="1">
+          <mxGeometry height="580" width="900" x="20" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="z1-start" parent="1" style="ellipse;html=1;shape=startState;fillColor=#000000;strokeColor=#000000;" value="" vertex="1">
+          <mxGeometry height="30" width="30" x="60" y="165" as="geometry" />
+        </mxCell>
+        <mxCell id="z1-steht" parent="1" style="rounded=1;arcSize=40;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontSize=13;" value="Steht in Ebene x" vertex="1">
+          <mxGeometry height="60" width="160" x="150" y="150" as="geometry" />
+        </mxCell>
+        <mxCell id="z1-faehrt" parent="1" style="rounded=1;arcSize=40;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontSize=13;" value="Fährt von Ebene x&lt;br&gt;zu Ebene y" vertex="1">
+          <mxGeometry height="60" width="180" x="700" y="150" as="geometry" />
+        </mxCell>
+        <mxCell id="z1-haelt" parent="1" style="rounded=1;arcSize=40;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontSize=13;" value="Hält in Ebene x" vertex="1">
+          <mxGeometry height="60" width="160" x="380" y="420" as="geometry" />
+        </mxCell>
+        <mxCell id="z1-e1" edge="1" parent="1" source="z1-start" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endSize=10;labelBackgroundColor=#ffffff;fontSize=11;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" target="z1-steht" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="z1-e2" edge="1" parent="1" source="z1-steht" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endSize=10;labelBackgroundColor=#ffffff;fontSize=11;exitX=1;exitY=0.3;entryX=0;entryY=0.3;" target="z1-faehrt" value="Fahrauftrag für Ebene y ≠ x (F3, C1, C2)&lt;br&gt;[Tür geschlossen (S1), höchstens 2 Passagiere (S5)]&lt;br&gt;[in Ebene 0 nicht abwärts (S2), in Ebene 3 nicht aufwärts (S3)]">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint y="-34" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="z1-e3" edge="1" parent="1" source="z1-faehrt" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endSize=10;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.3;exitY=0;entryX=0.7;entryY=0;" target="z1-faehrt" value="Ebene passiert / Position anzeigen (F4)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint y="-10" as="offset" />
+            <Array as="points">
+              <mxPoint x="754" y="90" />
+              <mxPoint x="826" y="90" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="z1-e4" edge="1" parent="1" source="z1-faehrt" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endSize=10;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.5;exitY=1;entryX=1;entryY=0.5;" target="z1-haelt" value="Zielebene y erreicht&lt;br&gt;/ Tür öffnen (C2, C3, F5)">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="790" y="450" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="z1-e5" edge="1" parent="1" source="z1-steht" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endSize=10;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.4;exitY=1;entryX=0;entryY=0.5;" target="z1-haelt" value="Fahrauftrag für Ebene x&lt;br&gt;/ Tür öffnen (F3, C3, F5)">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="214" y="450" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="z1-e6" edge="1" parent="1" source="z1-haelt" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endSize=10;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.5;exitY=0;entryX=1;entryY=0.75;" target="z1-steht" value="Tür geschlossen&lt;br&gt;(Z2, S4)">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="460" y="195" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="z1-ann" parent="1" style="shape=note;whiteSpace=wrap;html=1;size=14;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;strokeColor=#000000;fontSize=11;fillColor=#dae8fc;" value="&lt;b&gt;Annahmen / Verfeinerungen (nicht im Aufgabenblatt)&lt;/b&gt;&lt;br&gt;&lt;b&gt;A1&lt;/b&gt; „Steht“ = Kabine in Ebene x mit geschlossener Tür. „Hält“ = Kabine in Ebene x, Tür öffnend, offen oder schließend.&lt;br&gt;&lt;b&gt;A2&lt;/b&gt; Die Kabine startet in einer beliebigen Ebene x (F1) im Zustand „steht“." vertex="1">
+          <mxGeometry height="60" width="860" x="40" y="520" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram name="Tür (Z2)" id="zt4N3_Vpz3J0UL1Dpl85">
+    <mxGraphModel dx="1229" dy="1053" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="z2-frame" parent="1" style="shape=umlFrame;whiteSpace=wrap;html=1;width=116;height=26;boundedLbl=1;verticalAlign=middle;align=left;spacingLeft=6;fontStyle=1;" value="stm Tür (Z2)" vertex="1">
+          <mxGeometry height="770" width="980" x="20" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="z2-start" parent="1" style="ellipse;html=1;shape=startState;fillColor=#000000;strokeColor=#000000;" value="" vertex="1">
+          <mxGeometry height="30" width="30" x="60" y="165" as="geometry" />
+        </mxCell>
+        <mxCell id="z2-zu" parent="1" style="rounded=1;arcSize=40;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontSize=13;" value="Geschlossen" vertex="1">
+          <mxGeometry height="60" width="160" x="150" y="150" as="geometry" />
+        </mxCell>
+        <mxCell id="z2-oeffnend" parent="1" style="rounded=1;arcSize=40;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontSize=13;" value="Öffnend" vertex="1">
+          <mxGeometry height="60" width="160" x="700" y="150" as="geometry" />
+        </mxCell>
+        <mxCell id="z2-offen" parent="1" style="rounded=1;arcSize=40;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontSize=13;" value="Offen" vertex="1">
+          <mxGeometry height="60" width="160" x="700" y="480" as="geometry" />
+        </mxCell>
+        <mxCell id="z2-schliessend" parent="1" style="rounded=1;arcSize=40;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontSize=13;" value="Schließend" vertex="1">
+          <mxGeometry height="60" width="160" x="150" y="480" as="geometry" />
+        </mxCell>
+        <mxCell id="z2-e1" edge="1" parent="1" source="z2-start" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endSize=10;labelBackgroundColor=#ffffff;fontSize=11;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" target="z2-zu" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="z2-e2" edge="1" parent="1" source="z2-zu" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endSize=10;labelBackgroundColor=#ffffff;fontSize=11;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" target="z2-oeffnend" value="Steuerung öffnet (C3)&lt;br&gt;[Kabine hält in Ebene (F5), Kabine fährt nicht (S1)]">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="z2-e3" edge="1" parent="1" source="z2-oeffnend" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endSize=10;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.75;exitY=1;entryX=0.75;entryY=0;" target="z2-offen" value="Tür ganz geöffnet (Z2)">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="z2-e4" edge="1" parent="1" source="z2-offen" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endSize=10;labelBackgroundColor=#ffffff;fontSize=11;exitX=1;exitY=0.7;entryX=0.5;entryY=1;" target="z2-offen" value="zu viele Passagiere (C4)&lt;br&gt;/ Überlast anzeigen, Tür bleibt offen (S6)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="10" y="24" as="offset" />
+            <Array as="points">
+              <mxPoint x="910" y="522" />
+              <mxPoint x="910" y="590" />
+              <mxPoint x="780" y="590" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="z2-e5" edge="1" parent="1" source="z2-offen" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endSize=10;labelBackgroundColor=#ffffff;fontSize=11;exitX=0;exitY=0.5;entryX=1;entryY=0.5;" target="z2-schliessend" value="Timeout (S4) / Steuerung schließt (C3)&lt;br&gt;[höchstens 2 Passagiere (S5, S6)]">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="z2-e6" edge="1" parent="1" source="z2-schliessend" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endSize=10;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.3;exitY=0;entryX=0.3;entryY=1;" target="z2-zu" value="Tür ganz geschlossen (Z2)&lt;br&gt;[kein Hindernis (S7)]">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-40" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="z2-e7" edge="1" parent="1" source="z2-schliessend" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endSize=10;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.75;exitY=0;entryX=0.25;entryY=1;" target="z2-oeffnend" value="Hindernis in der Tür (S7)&lt;br&gt;oder zu viele Passagiere (S6)&lt;br&gt;/ Tür wieder öffnen">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="270" y="345" />
+              <mxPoint x="740" y="345" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="z2-ann" parent="1" style="shape=note;whiteSpace=wrap;html=1;size=14;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;strokeColor=#000000;fontSize=11;fillColor=#dae8fc;" value="&lt;b&gt;Annahmen / Verfeinerungen (nicht im Aufgabenblatt)&lt;/b&gt;&lt;br&gt;&lt;b&gt;A3&lt;/b&gt; Die Tür startet geschlossen.&lt;br&gt;&lt;b&gt;A4&lt;/b&gt; S4 spricht von Kabinen, die „stehen“. Gemeint ist hier die haltende Kabine mit offener Tür (vgl. A1), denn nur dann ist die Tür offen.&lt;br&gt;&lt;b&gt;A5&lt;/b&gt; Bei Überlast bleibt die Tür offen, bis höchstens 2 Passagiere in der Kabine sind. Danach läuft der Timeout (S4) neu." vertex="1">
+          <mxGeometry height="105" width="940" x="40" y="660" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram name="Passagier (Z3)" id="45uresVvmXUNPEPynXmX">
+    <mxGraphModel dx="1229" dy="1053" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="z3-frame" parent="1" style="shape=umlFrame;whiteSpace=wrap;html=1;width=164;height=26;boundedLbl=1;verticalAlign=middle;align=left;spacingLeft=6;fontStyle=1;" value="stm Passagier (Z3)" vertex="1">
+          <mxGeometry height="690" width="1060" x="20" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="z3-start" parent="1" style="ellipse;html=1;shape=startState;fillColor=#000000;strokeColor=#000000;" value="" vertex="1">
+          <mxGeometry height="30" width="30" x="195" y="60" as="geometry" />
+        </mxCell>
+        <mxCell id="z3-idle" parent="1" style="rounded=1;arcSize=40;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontSize=13;" value="Idle auf Ebene x" vertex="1">
+          <mxGeometry height="60" width="160" x="130" y="150" as="geometry" />
+        </mxCell>
+        <mxCell id="z3-betritt" parent="1" style="rounded=1;arcSize=40;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontSize=13;" value="Betritt Fahrkabine" vertex="1">
+          <mxGeometry height="60" width="160" x="510" y="150" as="geometry" />
+        </mxCell>
+        <mxCell id="z3-waehlt" parent="1" style="rounded=1;arcSize=40;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontSize=13;" value="Wählt Zielebene" vertex="1">
+          <mxGeometry height="60" width="160" x="890" y="150" as="geometry" />
+        </mxCell>
+        <mxCell id="z3-inkabine" parent="1" style="rounded=1;arcSize=40;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontSize=13;" value="Ist in Fahrkabine" vertex="1">
+          <mxGeometry height="60" width="160" x="890" y="420" as="geometry" />
+        </mxCell>
+        <mxCell id="z3-verlaesst" parent="1" style="rounded=1;arcSize=40;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontSize=13;" value="Verlässt Fahrkabine" vertex="1">
+          <mxGeometry height="60" width="160" x="510" y="420" as="geometry" />
+        </mxCell>
+        <mxCell id="z3-ende" parent="1" style="ellipse;html=1;shape=endState;fillColor=#000000;strokeColor=#000000;" value="" vertex="1">
+          <mxGeometry height="30" width="30" x="300" y="435" as="geometry" />
+        </mxCell>
+        <mxCell id="z3-e1" edge="1" parent="1" source="z3-start" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endSize=10;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="z3-idle" value="erzeugt auf Ebene x&lt;br&gt;/ AUF oder AB zufällig drücken (P1, F3.1)">
+          <mxGeometry relative="1" y="150" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="z3-e2" edge="1" parent="1" source="z3-idle" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endSize=10;labelBackgroundColor=#ffffff;fontSize=11;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" target="z3-betritt" value="Kabine hält in Ebene x&lt;br&gt;[Tür offen, öffnend&lt;br&gt;oder schließend] (P2)">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="z3-e3" edge="1" parent="1" source="z3-betritt" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endSize=10;labelBackgroundColor=#ffffff;fontSize=11;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" target="z3-waehlt" value="eingestiegen (Z3)">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="z3-e4" edge="1" parent="1" source="z3-waehlt" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endSize=10;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="z3-inkabine" value="/ Zielebene zufällig&lt;br&gt;drücken (P3, F3.2)">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="z3-e5" edge="1" parent="1" source="z3-inkabine" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endSize=10;labelBackgroundColor=#ffffff;fontSize=11;exitX=0;exitY=0.5;entryX=1;entryY=0.5;" target="z3-verlaesst" value="Kabine hält in Zielebene&lt;br&gt;[Tür offen] (P4)">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="z3-e6" edge="1" parent="1" source="z3-inkabine" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endSize=10;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.5;exitY=1;entryX=0.5;entryY=1;" target="z3-verlaesst" value="[zu viele Passagiere, Tür offen]&lt;br&gt;(S5, S6, P4)">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="970" y="540" />
+              <mxPoint x="590" y="540" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="z3-e7" edge="1" parent="1" source="z3-verlaesst" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endSize=10;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.25;exitY=0;entryX=0.5;entryY=1;" target="z3-idle" value="[nicht am Ziel] / AUF oder AB&lt;br&gt;erneut drücken (S6, P1)">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="550" y="330" />
+              <mxPoint x="210" y="330" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="z3-e8" edge="1" parent="1" source="z3-verlaesst" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endSize=10;labelBackgroundColor=#ffffff;fontSize=11;exitX=0;exitY=0.5;entryX=1;entryY=0.5;" target="z3-ende" value="[am Ziel]">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="z3-ann" parent="1" style="shape=note;whiteSpace=wrap;html=1;size=14;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;strokeColor=#000000;fontSize=11;fillColor=#dae8fc;" value="&lt;b&gt;Annahmen / Verfeinerungen (nicht im Aufgabenblatt)&lt;/b&gt;&lt;br&gt;&lt;b&gt;A6&lt;/b&gt; Nach dem Aussteigen in der Zielebene verlässt der Passagier das System (Endzustand).&lt;br&gt;&lt;b&gt;A7&lt;/b&gt; Sind zu viele Passagiere in der Kabine (S6), steigt einer wieder aus, wartet auf der Ebene und drückt erneut AUF oder AB." vertex="1">
+          <mxGeometry height="105" width="1020" x="40" y="580" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
