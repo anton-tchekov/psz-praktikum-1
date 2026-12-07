@@ -36,6 +36,7 @@ async fn main()
 	floors[0].doors.fill(0.0);
 
 	let mut used_skins = HashSet::new();
+	let mut players: HashMap<u64, mpsc::Sender<Event>> = HashMap::new();
 	let mut player_visuals: BTreeMap<u64, PlayerVisual> = BTreeMap::new();
 	let mut cabin_visuals = BTreeMap::new();
 
@@ -130,7 +131,7 @@ async fn main()
 				Event::ButtonPressed(elevator_req) =>
 				{
 					let _ = cabins[elevator_req.cabin].send(
-						Event::CabinRequest(elevator_req.to));
+						Event::CabinInsideRequest(elevator_req.to));
 				}
 				Event::PlayerUpdate(thread_id, visual) =>
 				{
@@ -139,6 +140,7 @@ async fn main()
 				Event::PlayerDespawn(thread_id) =>
 				{
 					player_visuals.remove(&thread_id);
+					players.remove(&thread_id);
 				}
 				Event::CabinUpdate(cabin) =>
 				{
@@ -153,18 +155,45 @@ async fn main()
 					}
 
 					cabin_visuals.insert(cabin.id, cabin);
+
+					// Temporarily Update Player Visuals (for smooth update)
+					for (id, player) in &mut player_visuals
+					{
+						if player.cabin_id == cabin.id &&
+							player.state == PlayerState::Riding
+						{
+							player.pos.y = cabin.y;
+						}
+					}
 				}
-				Event::CabinArrived(floor_no) =>
+				Event::CabinArrived(cabin_no, floor_no) =>
 				{
 					let floor = &mut floors[floor_no];
 					floor.indicator_up_on = false;
 					floor.indicator_down_on = false;
+
+					for (id, player) in &player_visuals
+					{
+						if player.state == PlayerState::Idle &&
+							player.spawn_floor == floor_no &&
+							let Some(sender) = players.get(&id)
+						{
+							let _ = sender.send(Event::CabinArrived(cabin_no, floor_no));
+						}
+						else if player.state == PlayerState::Riding &&
+							player.goal_floor == floor_no &&
+							cabin_no == player.cabin_id &&
+							let Some(sender) = players.get(&id)
+						{
+							let _ = sender.send(Event::CabinArrived(cabin_no, floor_no));
+						}
+					}
 				}
 				_ => {}
 			}
 		}
 
-		spawn_players(&mut used_skins, skins.len(), &tx);
+		spawn_players(&mut players, &mut used_skins, skins.len(), &tx);
 
 		let movement =
 			if let Some(key) = selected_view &&

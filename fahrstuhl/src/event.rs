@@ -22,5 +22,6 @@ pub enum Event
 	PlayerDespawn(u64),
 	CabinRequest(usize),
 	CabinUpdate(CabinVisual),
-	CabinArrived(usize)
+	CabinArrived(usize, usize),
+	CabinInsideRequest(usize)
 }

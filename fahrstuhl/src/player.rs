@@ -1,6 +1,6 @@
 use std::thread;
 use std::sync::mpsc;
-use std::collections::HashSet;
+use std::collections::{HashSet, HashMap};
 use std::time::Duration;
 use macroquad::prelude::*;
 use crate::constants::*;
@@ -31,6 +31,7 @@ pub struct Player
 	pub skin_id: usize,
 	pub state: PlayerState,
 	pub cabin_id: usize,
+	pub spawn_floor: usize,
 	pub goal_floor: usize
 }
 
@@ -38,7 +39,10 @@ pub struct PlayerVisual
 {
 	pub pos: Vec3,
 	pub rot: f32,
+	pub state: PlayerState,
+	pub cabin_id: usize,
 	pub skin_id: usize,
+	pub spawn_floor: usize,
 	pub goal_floor: usize
 }
 
@@ -84,13 +88,16 @@ pub fn draw_players<'a>(players: impl IntoIterator<Item = &'a PlayerVisual>,
 	}
 }
 
-pub fn spawn_players(used_skins: &mut HashSet<usize>,
+pub fn spawn_players(
+	players: &mut HashMap<u64, mpsc::Sender<Event>>,
+	used_skins: &mut HashSet<usize>,
 	max_players: usize, tx: &mpsc::Sender<Event>)
 {
 	if used_skins.len() < max_players &&
 		rand::gen_range(0.0, 1.0) < get_frame_time() * SPAWN_RATE
 	{
-		Player::start(used_skins, max_players, tx);
+		let (id, sender) = Player::start(used_skins, max_players, tx);
+		players.insert(id, sender);
 	}
 }
 
@@ -98,7 +105,7 @@ impl Player
 {
 	pub fn start(players: &mut HashSet<usize>,
 		max_players: usize,
-		txr: &mpsc::Sender<Event>)
+		txr: &mpsc::Sender<Event>) -> (u64, mpsc::Sender<Event>)
 	{
 		let floor = rand::gen_range(0, NUM_FLOORS);
 		let y = floor as f32 * FLOOR_HEIGHT;
@@ -112,19 +119,50 @@ impl Player
 			skin_id,
 			state: PlayerState::Idle,
 			cabin_id: 0,
+			spawn_floor: floor,
 			goal_floor: choose_target_floor(floor)
 		};
 
+		let (tx_c, rx_c) = mpsc::channel();
 		let tx = txr.clone();
+		let thread_id = thread_id();
 		thread::spawn(move ||
 		{
-			let thread_id = thread_id();
+			let mut destination_flag = false;
 			let _ = tx.send(Event::PlayerRequest(HallRequest {
 				from: floor,
 				up: player.goal_floor > floor
 			}));
+
 			loop
 			{
+				while let Ok(event) = rx_c.try_recv()
+				{
+					match event
+					{
+						Event::CabinArrived(cabin_no, floor_no) =>
+						{
+							if player.state == PlayerState::Idle
+							{
+								player.target_pos = vec3(
+									WALL + WIDTH / 2.0 + cabin_no as f32 * CABIN_STEP,
+									player.pos.y, FLOOR_D - FLOOR_BORDER);
+								player.cabin_id = cabin_no;
+								player.state = PlayerState::GotoCabin;
+							}
+							else if player.state == PlayerState::Riding	&&
+								floor_no == player.goal_floor
+							{
+								player.pos.y = player.goal_floor as f32 * FLOOR_HEIGHT;
+								player.target_pos = vec3(player.pos.x,
+									player.pos.y, FLOOR_D - FLOOR_BORDER);
+								player.state = PlayerState::Leaving;
+							}
+						}
+						_ => {}
+					}
+				}
+
 				match player.state
 				{
 					PlayerState::Idle =>
@@ -136,15 +174,21 @@ impl Player
 								player.pos.y,
 								rand::gen_range(FLOOR_BORDER, FLOOR_D - FLOOR_BORDER));
 						}
-					},
+					}
 					PlayerState::GotoCabin =>
 					{
-
-					},
+						if destination_flag
+						{
+							player.state = PlayerState::Entering;
+							player.target_pos = vec3(
+								player.pos.x,
+								player.pos.y,
+								FLOOR_D + DEPTH / 2.0);
+						}
+					}
 					PlayerState::Entering =>
 					{
-						let entered = false;
-						if entered
+						if destination_flag
 						{
 							player.state = PlayerState::Riding;
 							let _ = tx.send(Event::ButtonPressed(ElevatorRequest {
@@ -152,19 +196,27 @@ impl Player
 								to: player.goal_floor
 							}));
 						}
-					},
+					}
 					PlayerState::Riding =>
 					{
-						// Do Nothing, until arrive
-					},
+						// Do Nothing
+					}
 					PlayerState::Leaving =>
 					{
-
-					},
+						if destination_flag
+						{
+							player.target_pos = vec3(FLOOR_W / 2.0,
+								player.pos.y, 0.0);
+							player.state = PlayerState::GotoEnd;
+						}
+					}
 					PlayerState::GotoEnd =>
 					{
-
-					},
+						if destination_flag
+						{
+							player.state = PlayerState::End;
+						}
+					}
 					PlayerState::End =>
 					{
 						let _ = tx.send(Event::PlayerDespawn(thread_id));
@@ -172,9 +224,16 @@ impl Player
 					}
 				}
 
+				if destination_flag
+				{
+					destination_flag = false;
+				}
+
 				if player.pos.distance(player.target_pos) < 0.3
 				{
+					player.pos = player.target_pos;
 					player.walking = false;
+					destination_flag = true;
 				}
 				else
 				{
@@ -192,13 +251,18 @@ impl Player
 					{
 						pos: player.pos,
 						rot: player.rot,
+						state: player.state,
+						cabin_id: player.cabin_id,
 						skin_id: player.skin_id,
+						spawn_floor: player.spawn_floor,
 						goal_floor: player.goal_floor
 					}));
 
 				thread::sleep(Duration::from_millis(INTERVAL_MS));
 			}
 		});
+
+		(thread_id, tx_c)
 	}
 }
 

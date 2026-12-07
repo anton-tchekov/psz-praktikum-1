@@ -15,7 +15,6 @@ pub enum CabinState
 	Stopped
 }
 
-//#[derive(Copy, Clone)]
 pub struct Cabin
 {
 	pub id: usize,
@@ -25,9 +24,12 @@ pub struct Cabin
 	pub target: usize,
 	pub state: CabinState,
 	pub move_up: bool,
-	pub floor_flags: u32
+	pub floor_flags: u32,
+	ticks_stopped: u32,
+	ticks_requested: u32
 }
 
+#[derive(Copy, Clone)]
 pub struct CabinVisual
 {
 	pub id: usize,
@@ -37,7 +39,7 @@ pub struct CabinVisual
 	pub target: usize,
 	pub state: CabinState,
 	pub move_up: bool,
-	pub floor_flags: u32
+	pub floor_flags: u32,
 }
 
 impl Cabin
@@ -63,9 +65,12 @@ impl Cabin
 				target: 0,
 				state: CabinState::Stopped,
 				move_up: true,
-				floor_flags: 0
+				floor_flags: 0,
+				ticks_requested: 0,
+				ticks_stopped: 0
 			};
 
+			let mut ticks = 0;
 			loop
 			{
 				while let Ok(event) = rx_c.try_recv()
@@ -74,7 +79,19 @@ impl Cabin
 					{
 						Event::CabinRequest(floor) =>
 						{
+							if cabin.from == floor
+							{
+								let _ = tx.send(Event::CabinArrived(cabin.id, floor));
+							}
+							else
+							{
+								cabin.floor_flags |= 1 << floor;
+							}
+						}
+						Event::CabinInsideRequest(floor) =>
+						{
 							cabin.floor_flags |= 1 << floor;
+							cabin.ticks_requested = ticks;
 						}
 						_ => {}
 					}
@@ -84,46 +101,51 @@ impl Cabin
 				{
 					CabinState::Stopped =>
 					{
-						let mut closest_up = None;
-						let mut closest_down = None;
-						for i in (cabin.from + 1)..NUM_FLOORS
+						println!("Ticks Stopped = {} Ticks = {}", cabin.ticks_stopped, ticks);
+						if (ticks - cabin.ticks_stopped > 30 * TICKS_PER_SEC) ||
+							(ticks - cabin.ticks_requested > 10 * TICKS_PER_SEC)
 						{
-							if cabin.floor_flags & (1 << i) != 0
+							let mut closest_up = None;
+							let mut closest_down = None;
+							for i in (cabin.from + 1)..NUM_FLOORS
 							{
-								closest_up = Some(i);
-								break;
+								if cabin.floor_flags & (1 << i) != 0
+								{
+									closest_up = Some(i);
+									break;
+								}
 							}
-						}
 
-						for i in (0..cabin.from).rev()
-						{
-							if cabin.floor_flags & (1 << i) != 0
+							for i in (0..cabin.from).rev()
 							{
-								closest_down = Some(i);
-								break;
+								if cabin.floor_flags & (1 << i) != 0
+								{
+									closest_down = Some(i);
+									break;
+								}
 							}
-						}
 
-						if cabin.move_up
-						{
-							if let Some(c_up) = closest_up
+							if cabin.move_up
 							{
-								cabin.go(c_up);
+								if let Some(c_up) = closest_up
+								{
+									cabin.go(c_up);
+								}
+								else if let Some(c_down) = closest_down
+								{
+									cabin.go(c_down);
+								}
 							}
-							else if let Some(c_down) = closest_down
+							else
 							{
-								cabin.go(c_down);
-							}
-						}
-						else
-						{
-							if let Some(c_down) = closest_down
-							{
-								cabin.go(c_down);
-							}
-							else if let Some(c_up) = closest_up
-							{
-								cabin.go(c_up);
+								if let Some(c_down) = closest_down
+								{
+									cabin.go(c_down);
+								}
+								else if let Some(c_up) = closest_up
+								{
+									cabin.go(c_up);
+								}
 							}
 						}
 					}
@@ -149,7 +171,9 @@ impl Cabin
 							cabin.floor_flags &= !(1 << cabin.target);
 							cabin.from = cabin.target;
 							cabin.state = CabinState::Stopped;
-							let _ = tx.send(Event::CabinArrived(cabin.target));
+							cabin.ticks_stopped = ticks;
+							cabin.ticks_requested = ticks;
+							let _ = tx.send(Event::CabinArrived(cabin.id, cabin.target));
 						}
 						else
 						{
@@ -200,6 +224,7 @@ impl Cabin
 					}));
 
 				thread::sleep(Duration::from_millis(INTERVAL_MS));
+				ticks += 1;
 			}
 		});
 

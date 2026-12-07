@@ -31,3 +31,4 @@ pub const DOOR_X: f32 = WIDTH / 6.0;
 
 pub const INTERVAL_MS: u64 = 20;
 pub const INTERVAL_S: f32 = INTERVAL_MS as f32 / 1000.0;
+pub const TICKS_PER_SEC: u32 = (1.0 / INTERVAL_S) as u32;

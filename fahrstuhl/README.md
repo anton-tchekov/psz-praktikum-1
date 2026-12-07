@@ -1,7 +1,6 @@
 # TODO
 
 - Timeout Doors
-- Player Movement and Entering Elevators ets.
 - Max 2 per elevator
 - Doors collision
 
