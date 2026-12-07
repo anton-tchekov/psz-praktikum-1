@@ -19,8 +19,10 @@ pub enum Event
 	ButtonPressed(ElevatorRequest),
 	PlayerRequest(HallRequest),
 	PlayerUpdate(u64, PlayerVisual),
-	PlayerDespawn(u64),
+	PlayerDespawn(u64, usize),
 	CabinRequest(usize),
 	CabinUpdate(CabinVisual),
-	CabinArrived(usize)
+	CabinArrived(usize),
+	/// S7
+	DoorBlocked(usize)
 }

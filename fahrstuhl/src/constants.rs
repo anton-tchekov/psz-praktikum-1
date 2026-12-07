@@ -8,6 +8,7 @@ pub const DOOR_CLOSE_TIMEOUT: f32 = 3.0;
 
 pub const NUM_CABINS: usize = 3;
 pub const NUM_FLOORS: usize = 4;
+pub const MAX_PASSENGERS: usize = 2;
 
 pub const FLOOR_BORDER: f32 = 0.5;
 pub const FLOOR_W: f32 = CABIN_STEP * (NUM_CABINS - 1) as f32 + WIDTH + 2.0 * WALL;

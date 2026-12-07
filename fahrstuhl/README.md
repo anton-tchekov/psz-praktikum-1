@@ -1,10 +1,3 @@
-# TODO
-
-- Timeout Doors
-- Player Movement and Entering Elevators ets.
-- Max 2 per elevator
-- Doors collision
-
 # Requirements
 
 | ID | Anforderung | Erfüllt |
@@ -17,9 +10,9 @@
 | F4 | Fahrkabinen zeigen Ihre Position in der Kabine an | X |
 | | | |
 | P1 | Passagiere werden auf den Ebenen erzeugt und wählen zufällig AUF oder AB als Fahrauftrag in der Ebene | X |
-| P2 | Passagiere betreten Fahrkabinen wenn sie in der Ebene halten und die Türen in den Zuständen offen, öffnend und schließend sind. | |
+| P2 | Passagiere betreten Fahrkabinen wenn sie in der Ebene halten und die Türen in den Zuständen offen, öffnend und schließend sind. | X |
 | P3 | Passagiere wählen zufällig Zielebenen in der Kabine | X |
-| P4 | Passagiere können Fahrkabinen nur bei geöffneter Tür verlassen | |
+| P4 | Passagiere können Fahrkabinen nur bei geöffneter Tür verlassen | X |
 | | | |
 | Z1 | Zustände der Fahrkabinen: Kabine steht in Ebene x, Kabine fährt von Ebene x zu Ebene y, Kabine hält in Ebene x, | X |
 | Z2 | Zustände der Türen: Türen geschlossen, Türen öffnend (in Bewegung von geschlossen zu offen), Türen offen, Türen schließend (in Bewegung von offen zu geschlossen) | X |
@@ -28,14 +21,14 @@
 | C1 | Eine zentrale Steuerung gibt Fahraufträge aus der Ebene an Fahrkabinen und überwacht die Bewegungen der Fahrkabinen und Fahraufträge | |
 | C2 | Die zentrale Steuerung steuert die Fahrkabinen zu Ebenen entsprechend der vorliegenden Aufträge | X |
 | C3 | Die zentrale Steuerung steuert das Öffnen und Schließen der Türen | X |
-| C4 | Die zentrale Steuerung überwacht die Anzahl der Passagiere pro Kabine | |
+| C4 | Die zentrale Steuerung überwacht die Anzahl der Passagiere pro Kabine | X |
 | | | |
 | S1 | Türen von Kabinen sind während der Fahrt nicht offen | X |
 | S2 | Kabinen die auf Ebene 0 stehen können nicht abwärts fahren | X |
 | S3 | Kabinen, die auf Ebene 3 stehen, können nicht aufwärts fahren | X |
-| S4 | Türen von Kabinen, die in Ebene x stehen, schließen sich nach Timeout | |
-| S5 | Es dürfen nicht mehr als 2 Passagiere gleichzeitig transportiert werden. | |
+| S4 | Türen von Kabinen, die in Ebene x stehen, schließen sich nach Timeout | X |
+| S5 | Es dürfen nicht mehr als 2 Passagiere gleichzeitig transportiert werden. | X |
 | S6 | Wenn zuviele Passagiere in einer Fahrkabine sind, wird das geeignet angezeigt und die Türen schließen erst wenn die maximale Anzahl an Passagieren nicht überschritten ist | |
-| S7 | Wenn beim Schließen der Türen Passagiere oder andere Hindernisse in der Tür entdeckt werden, dann öffnen sich die Türen wieder |  |
+| S7 | Wenn beim Schließen der Türen Passagiere oder andere Hindernisse in der Tür entdeckt werden, dann öffnen sich die Türen wieder | X |
 | | | |
 | N1 | Bei der Implementierung sollen die Hauptkomponenten in separaten Threads realisiert werden und weitgehend unabhängig von einander agieren Bsp: wenn sich die Türen in Kabine 1 schließen kann Kabine 2 trotzdem fahren | X |

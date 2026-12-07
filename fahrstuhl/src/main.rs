@@ -29,8 +29,9 @@ async fn main()
 	let skins = load_skins().await;
 	let mut camera_params = CameraParams::new(vec3(-4.85, 7.08, -11.9), 2.65, -0.13);
 	let mut saved_params = camera_params;
+	let cabin_status = new_cabin_status();
 	let mut cabins: [mpsc::Sender<Event>; NUM_CABINS] =
-		std::array::from_fn(|i| Cabin::start(i, &tx));
+		std::array::from_fn(|i| Cabin::start(i, &tx, &cabin_status));
 
 	let mut floors: [Floor; NUM_FLOORS] = [Floor::new(); NUM_FLOORS];
 	floors[0].doors.fill(0.0);
@@ -58,7 +59,7 @@ async fn main()
 		draw_text(format!("Num Passengers = {}", player_visuals.len()),
 			10.0, 125.0, 24.0, WHITE);
 
-		cabin_print_targets(cabin_visuals.values());
+		cabin_print_targets(cabin_visuals.values(), &cabin_status);
 
 		if is_key_pressed(KeyCode::Escape)
 		{
@@ -127,6 +128,10 @@ async fn main()
 							cabin_visuals.values(), &mut cabins);
 					}
 				}
+				Event::DoorBlocked(cabin_id) =>
+				{
+					let _ = cabins[cabin_id].send(Event::DoorBlocked(cabin_id));
+				}
 				Event::ButtonPressed(elevator_req) =>
 				{
 					let _ = cabins[elevator_req.cabin].send(
@@ -136,9 +141,10 @@ async fn main()
 				{
 					player_visuals.insert(thread_id, visual);
 				}
-				Event::PlayerDespawn(thread_id) =>
+				Event::PlayerDespawn(thread_id, skin_id) =>
 				{
 					player_visuals.remove(&thread_id);
+					used_skins.remove(&skin_id);
 				}
 				Event::CabinUpdate(cabin) =>
 				{
@@ -164,7 +170,7 @@ async fn main()
 			}
 		}
 
-		spawn_players(&mut used_skins, skins.len(), &tx);
+		spawn_players(&mut used_skins, skins.len(), &tx, &cabin_status);
 
 		let movement =
 			if let Some(key) = selected_view &&

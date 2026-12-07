@@ -8,6 +8,7 @@ use crate::cube::*;
 use crate::skin::*;
 use crate::render::*;
 use crate::event::*;
+use crate::cabin::*;
 use crate::threadutils::thread_id;
 
 #[derive(Copy, Clone, PartialEq)]
@@ -16,6 +17,7 @@ pub enum PlayerState
 	Idle,
 	GotoCabin,
 	Entering,
+	SelectFloor,
 	Riding,
 	Leaving,
 	GotoEnd,
@@ -31,7 +33,12 @@ pub struct Player
 	pub skin_id: usize,
 	pub state: PlayerState,
 	pub cabin_id: usize,
-	pub goal_floor: usize
+	pub floor: usize,
+	pub goal_floor: usize,
+	/// Press the hall button again once no cabin is here
+	pub press_again: bool,
+	/// Standing position inside the cabin
+	pub spot: Vec3
 }
 
 pub struct PlayerVisual
@@ -85,20 +92,34 @@ pub fn draw_players<'a>(players: impl IntoIterator<Item = &'a PlayerVisual>,
 }
 
 pub fn spawn_players(used_skins: &mut HashSet<usize>,
-	max_players: usize, tx: &mpsc::Sender<Event>)
+	max_players: usize, tx: &mpsc::Sender<Event>, status: &CabinStatus)
 {
 	if used_skins.len() < max_players &&
 		rand::gen_range(0.0, 1.0) < get_frame_time() * SPAWN_RATE
 	{
-		Player::start(used_skins, max_players, tx);
+		Player::start(used_skins, max_players, tx, status);
 	}
+}
+
+/// Position of a cabin in the scene (same as in render.rs)
+fn cabin_pos(cabin: &CabinVisual) -> Vec3
+{
+	vec3(cabin.id as f32 * CABIN_STEP + WALL, cabin.y, FLOOR_D + GAP)
+}
+
+/// Point on the floor in front of a cabin door
+fn door_front(cabin_id: usize, floor: usize) -> Vec3
+{
+	vec3(cabin_id as f32 * CABIN_STEP + WALL + WIDTH / 2.0,
+		floor as f32 * FLOOR_HEIGHT, FLOOR_D - 0.5)
 }
 
 impl Player
 {
 	pub fn start(players: &mut HashSet<usize>,
 		max_players: usize,
-		txr: &mpsc::Sender<Event>)
+		txr: &mpsc::Sender<Event>,
+		status: &CabinStatus)
 	{
 		let floor = rand::gen_range(0, NUM_FLOORS);
 		let y = floor as f32 * FLOOR_HEIGHT;
@@ -112,10 +133,15 @@ impl Player
 			skin_id,
 			state: PlayerState::Idle,
 			cabin_id: 0,
-			goal_floor: choose_target_floor(floor)
+			floor,
+			goal_floor: choose_target_floor(floor),
+			press_again: false,
+			spot: vec3(rand::gen_range(0.3, WIDTH - 0.3), 0.0,
+				rand::gen_range(0.3, DEPTH - 0.3))
 		};
 
 		let tx = txr.clone();
+		let status = status.clone();
 		thread::spawn(move ||
 		{
 			let thread_id = thread_id();
@@ -129,7 +155,34 @@ impl Player
 				{
 					PlayerState::Idle =>
 					{
-						if player.pos.distance(player.target_pos) < 0.3
+						let open: Vec<CabinVisual> = (0..NUM_CABINS)
+							.map(|id| read_cabin(&status, id))
+							.filter(|c| c.can_enter_at(player.floor))
+							.collect();
+
+						// Walk to a cabin that halts here with open doors
+						// and still has a free place (S5)
+						if let Some(cabin) = open.iter()
+							.find(|c| reserve_place(&status, c.id))
+						{
+							player.cabin_id = cabin.id;
+							player.target_pos = door_front(cabin.id, player.floor);
+							player.state = PlayerState::GotoCabin;
+						}
+						else if !open.is_empty()
+						{
+							// All cabins here are full, wait for the next one
+							player.press_again = true;
+						}
+						else if player.press_again
+						{
+							player.press_again = false;
+							let _ = tx.send(Event::PlayerRequest(HallRequest {
+								from: player.floor,
+								up: player.goal_floor > player.floor
+							}));
+						}
+						else if player.pos.distance(player.target_pos) < 0.3
 						{
 							player.target_pos = vec3(
 								rand::gen_range(FLOOR_BORDER, FLOOR_W - FLOOR_BORDER),
@@ -139,35 +192,72 @@ impl Player
 					},
 					PlayerState::GotoCabin =>
 					{
-
+						let cabin = read_cabin(&status, player.cabin_id);
+						if !cabin.can_enter_at(player.floor)
+						{
+							// Missed it: give the place back and wait
+							free_place(&status, player.cabin_id);
+							player.press_again = true;
+							player.state = PlayerState::Idle;
+						}
+						else if player.pos.distance(player.target_pos) < 0.3
+						{
+							player.target_pos = cabin_pos(&cabin) + player.spot;
+							player.state = PlayerState::Entering;
+						}
 					},
 					PlayerState::Entering =>
 					{
-						let entered = false;
-						if entered
+						// S7
+						let _ = tx.send(Event::DoorBlocked(player.cabin_id));
+						if player.pos.distance(player.target_pos) < 0.3
 						{
-							player.state = PlayerState::Riding;
-							let _ = tx.send(Event::ButtonPressed(ElevatorRequest {
-								cabin: player.cabin_id,
-								to: player.goal_floor
-							}));
+							player.state = PlayerState::SelectFloor;
 						}
+					},
+					PlayerState::SelectFloor =>
+					{
+						let _ = tx.send(Event::ButtonPressed(ElevatorRequest {
+							cabin: player.cabin_id,
+							to: player.goal_floor
+						}));
+						player.state = PlayerState::Riding;
 					},
 					PlayerState::Riding =>
 					{
-						// Do Nothing, until arrive
+						// Move with the cabin until the doors open at the goal floor
+						let cabin = read_cabin(&status, player.cabin_id);
+						player.pos = cabin_pos(&cabin) + player.spot;
+						player.target_pos = player.pos;
+						if cabin.can_leave_at(player.goal_floor)
+						{
+							player.floor = player.goal_floor;
+							player.target_pos = door_front(cabin.id, player.floor);
+							player.state = PlayerState::Leaving;
+						}
 					},
 					PlayerState::Leaving =>
 					{
-
+						// S7
+						let _ = tx.send(Event::DoorBlocked(player.cabin_id));
+						if player.pos.distance(player.target_pos) < 0.3
+						{
+							// Out of the cabin
+							free_place(&status, player.cabin_id);
+							player.target_pos = vec3(0.0, player.pos.y, 0.0);
+							player.state = PlayerState::GotoEnd;
+						}
 					},
 					PlayerState::GotoEnd =>
 					{
-
+						if player.pos.distance(player.target_pos) < 0.3
+						{
+							player.state = PlayerState::End;
+						}
 					},
 					PlayerState::End =>
 					{
-						let _ = tx.send(Event::PlayerDespawn(thread_id));
+						let _ = tx.send(Event::PlayerDespawn(thread_id, player.skin_id));
 						return;
 					}
 				}

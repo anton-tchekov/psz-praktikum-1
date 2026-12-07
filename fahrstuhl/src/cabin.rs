@@ -1,5 +1,6 @@
 use std::thread;
-use std::sync::mpsc;
+use std::sync::{mpsc, Arc, RwLock};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 use macroquad::prelude::*;
 use ::rand::seq::SliceRandom;
@@ -12,7 +13,10 @@ pub enum CabinState
 	DoorClosing,
 	Moving,
 	DoorOpening,
-	Stopped
+	/// Halts at a floor with open doors
+	Stopped,
+	/// S4: Stands at a floor with closed doors
+	Idle
 }
 
 //#[derive(Copy, Clone)]
@@ -25,9 +29,11 @@ pub struct Cabin
 	pub target: usize,
 	pub state: CabinState,
 	pub move_up: bool,
-	pub floor_flags: u32
+	pub floor_flags: u32,
+	pub dwell: f32
 }
 
+#[derive(Copy, Clone)]
 pub struct CabinVisual
 {
 	pub id: usize,
@@ -40,6 +46,78 @@ pub struct CabinVisual
 	pub floor_flags: u32
 }
 
+impl CabinVisual
+{
+	/// P2: Cabin halts at the floor and the doors are not fully closed
+	pub fn can_enter_at(&self, floor: usize) -> bool
+	{
+		let at = match self.state
+		{
+			CabinState::DoorOpening => self.target,
+			CabinState::Moving => return false,
+			_ => self.from
+		};
+
+		at == floor && self.door < 1.0
+	}
+
+	/// P4: Doors are fully open at the floor
+	pub fn can_leave_at(&self, floor: usize) -> bool
+	{
+		self.state == CabinState::Stopped && self.from == floor && self.door == 0.0
+	}
+}
+
+/// Latest state of each cabin, written by the cabin threads,
+/// read by the passenger threads
+pub type CabinStatus = Arc<[CabinShared; NUM_CABINS]>;
+
+pub struct CabinShared
+{
+	pub visual: RwLock<CabinVisual>,
+	/// S5: Passengers inside or on their way in
+	pub passengers: AtomicUsize
+}
+
+pub fn new_cabin_status() -> CabinStatus
+{
+	Arc::new(std::array::from_fn(|id| CabinShared
+	{
+		passengers: AtomicUsize::new(0),
+		visual: RwLock::new(CabinVisual
+		{
+			id,
+			y: 0.0,
+			door: 0.0,
+			from: 0,
+			target: 0,
+			state: CabinState::Stopped,
+			move_up: true,
+			floor_flags: 0
+		})
+	}))
+}
+
+pub fn read_cabin(status: &CabinStatus, id: usize) -> CabinVisual
+{
+	*status[id].visual.read().unwrap()
+}
+
+/// S5: Take a place in the cabin. Fails if the cabin is full.
+/// Atomic, so two passengers can never take the last place together.
+pub fn reserve_place(status: &CabinStatus, id: usize) -> bool
+{
+	status[id].passengers
+		.try_update(Ordering::SeqCst, Ordering::SeqCst,
+			|n| if n < MAX_PASSENGERS { Some(n + 1) } else { None })
+		.is_ok()
+}
+
+pub fn free_place(status: &CabinStatus, id: usize)
+{
+	status[id].passengers.fetch_sub(1, Ordering::SeqCst);
+}
+
 impl Cabin
 {
 	fn go(&mut self, to: usize)
@@ -48,10 +126,12 @@ impl Cabin
 		self.state = CabinState::DoorClosing;
 	}
 
-	pub fn start(id: usize, txr: &mpsc::Sender<Event>) -> mpsc::Sender<Event>
+	pub fn start(id: usize, txr: &mpsc::Sender<Event>, status: &CabinStatus)
+		-> mpsc::Sender<Event>
 	{
 		let (tx_c, rx_c) = mpsc::channel();
 		let tx = txr.clone();
+		let status = status.clone();
 		thread::spawn(move ||
 		{
 			let mut cabin = Cabin
@@ -63,7 +143,8 @@ impl Cabin
 				target: 0,
 				state: CabinState::Stopped,
 				move_up: true,
-				floor_flags: 0
+				floor_flags: 0,
+				dwell: 0.0
 			};
 
 			loop
@@ -76,12 +157,26 @@ impl Cabin
 						{
 							cabin.floor_flags |= 1 << floor;
 						}
+						Event::DoorBlocked(_) =>
+						{
+							// S7: Someone is in the door while closing: open again
+							if cabin.state == CabinState::DoorClosing
+							{
+								cabin.target = cabin.from;
+								cabin.state = CabinState::DoorOpening;
+							}
+						}
 						_ => {}
 					}
 				}
 
 				match cabin.state
 				{
+					CabinState::Stopped if cabin.dwell < DOOR_CLOSE_TIMEOUT =>
+					{
+						// Keep the doors open so passengers can enter and leave
+						cabin.dwell += INTERVAL_S;
+					}
 					CabinState::Stopped =>
 					{
 						let mut closest_up = None;
@@ -126,12 +221,42 @@ impl Cabin
 								cabin.go(c_up);
 							}
 						}
+
+						// S4: Nothing to do, close the doors after the timeout
+						if cabin.state == CabinState::Stopped
+						{
+							cabin.target = cabin.from;
+							cabin.state = CabinState::DoorClosing;
+						}
+					}
+					CabinState::Idle =>
+					{
+						if cabin.floor_flags & (1 << cabin.from) != 0
+						{
+							// Request for this floor: open the doors
+							cabin.target = cabin.from;
+							cabin.state = CabinState::DoorOpening;
+						}
+						else if cabin.floor_flags != 0
+						{
+							// Request for another floor: let Stopped pick it
+							// (the doors are already closed)
+							cabin.dwell = DOOR_CLOSE_TIMEOUT;
+							cabin.state = CabinState::Stopped;
+						}
 					}
 					CabinState::DoorClosing =>
 					{
 						if cabin.door == 1.0
 						{
-							cabin.state = CabinState::Moving;
+							cabin.state = if cabin.target == cabin.from
+							{
+								CabinState::Idle
+							}
+							else
+							{
+								CabinState::Moving
+							};
 						}
 						else
 						{
@@ -149,6 +274,7 @@ impl Cabin
 							cabin.floor_flags &= !(1 << cabin.target);
 							cabin.from = cabin.target;
 							cabin.state = CabinState::Stopped;
+							cabin.dwell = 0.0;
 							let _ = tx.send(Event::CabinArrived(cabin.target));
 						}
 						else
@@ -186,8 +312,7 @@ impl Cabin
 					}
 				}
 
-				let _ = tx.send(Event::CabinUpdate(
-					CabinVisual
+				let visual = CabinVisual
 					{
 						id: cabin.id,
 						y: cabin.y,
@@ -197,7 +322,10 @@ impl Cabin
 						state: cabin.state,
 						move_up: cabin.move_up,
 						floor_flags: cabin.floor_flags
-					}));
+					};
+
+				*status[cabin.id].visual.write().unwrap() = visual;
+				let _ = tx.send(Event::CabinUpdate(visual));
 
 				thread::sleep(Duration::from_millis(INTERVAL_MS));
 			}
@@ -238,7 +366,8 @@ pub fn cabins_add_request<'a>(floor: usize, dir: bool,
 	let _ = cabins[closest].send(Event::CabinRequest(floor));
 }
 
-pub fn cabin_print_targets<'a>(visuals: impl IntoIterator<Item = &'a CabinVisual>)
+pub fn cabin_print_targets<'a>(visuals: impl IntoIterator<Item = &'a CabinVisual>,
+	status: &CabinStatus)
 {
 	let mut y = 150.0;
 	for cabin in visuals
@@ -252,7 +381,11 @@ pub fn cabin_print_targets<'a>(visuals: impl IntoIterator<Item = &'a CabinVisual
 			}
 		}
 
-		draw_text(format!("Cabin {}: {}", cabin.id, s), 10.0, y, 24.0, WHITE);
+		// C4, S6: Show the number of passengers, and if the cabin is full
+		let n = status[cabin.id].passengers.load(Ordering::SeqCst);
+		let full = if n >= MAX_PASSENGERS { " FULL" } else { "" };
+		draw_text(format!("Cabin {}: {}/{}{} |{}", cabin.id, n, MAX_PASSENGERS, full, s),
+			10.0, y, 24.0, WHITE);
 		y += 30.0;
 	}
 }
