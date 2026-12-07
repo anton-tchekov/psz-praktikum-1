@@ -154,9 +154,11 @@ async fn main()
 
 					cabin_visuals.insert(cabin.id, cabin);
 				}
-				Event::CabinArrived(floor) =>
+				Event::CabinArrived(floor_no) =>
 				{
-
+					let floor = &mut floors[floor_no];
+					floor.indicator_up_on = false;
+					floor.indicator_down_on = false;
 				}
 				_ => {}
 			}
