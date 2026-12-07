@@ -55,6 +55,9 @@ async fn main()
 			camera_params.yaw.to_degrees(), camera_params.pitch.to_degrees()),
 			10.0, 100.0, 24.0, WHITE);
 
+		draw_text(format!("Num Passengers = {}", player_visuals.len()),
+			10.0, 125.0, 24.0, WHITE);
+
 		cabin_print_targets(cabin_visuals.values());
 
 		if is_key_pressed(KeyCode::Escape)

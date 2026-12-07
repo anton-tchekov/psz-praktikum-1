@@ -129,23 +129,35 @@ impl Cabin
 					}
 					CabinState::DoorClosing =>
 					{
-						cabin.door += DOOR_SPEED * INTERVAL_S;
-						if cabin.door >= 1.0
+						if cabin.door == 1.0
 						{
-							cabin.door = 1.0;
 							cabin.state = CabinState::Moving;
+						}
+						else
+						{
+							cabin.door += DOOR_SPEED * INTERVAL_S;
+							if cabin.door >= 1.0
+							{
+								cabin.door = 1.0;
+							}
 						}
 					}
 					CabinState::DoorOpening =>
 					{
-						cabin.door -= DOOR_SPEED * INTERVAL_S;
-						if cabin.door <= 0.0
+						if cabin.door == 0.0
 						{
 							cabin.floor_flags &= !(1 << cabin.target);
-							cabin.door = 0.0;
-							cabin.state = CabinState::Stopped;
 							cabin.from = cabin.target;
+							cabin.state = CabinState::Stopped;
 							let _ = tx.send(Event::CabinArrived(cabin.target));
+						}
+						else
+						{
+							cabin.door -= DOOR_SPEED * INTERVAL_S;
+							if cabin.door <= 0.0
+							{
+								cabin.door = 0.0;
+							}
 						}
 					}
 					CabinState::Moving =>
@@ -228,7 +240,7 @@ pub fn cabins_add_request<'a>(floor: usize, dir: bool,
 
 pub fn cabin_print_targets<'a>(visuals: impl IntoIterator<Item = &'a CabinVisual>)
 {
-	let mut y = 130.0;
+	let mut y = 150.0;
 	for cabin in visuals
 	{
 		let mut s = String::new();
