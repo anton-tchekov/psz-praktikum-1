@@ -1,15 +1,9 @@
 # TODO
 
-
-- STEP 1
-	- Cam follow one player with tab
-	- Timeout Doors
-	- Visited turn off indicator
-
-- STEP 2
-	- Player Movement and Entering Elevators ets.
-	- Max 2 per elevator
-	- Doors collision
+- Timeout Doors
+- Player Movement and Entering Elevators ets.
+- Max 2 per elevator
+- Doors collision
 
 # Requirements
 

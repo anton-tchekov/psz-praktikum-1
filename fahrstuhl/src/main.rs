@@ -7,6 +7,7 @@ mod render;
 mod camera_params;
 mod constants;
 mod event;
+mod threadutils;
 
 use std::sync::mpsc;
 use std::collections::{HashSet, HashMap, BTreeMap};
@@ -27,6 +28,7 @@ async fn main()
 	let (tx, rx) = mpsc::channel();
 	let skins = load_skins().await;
 	let mut camera_params = CameraParams::new(vec3(-4.85, 7.08, -11.9), 2.65, -0.13);
+	let mut saved_params = camera_params;
 	let mut cabins: [mpsc::Sender<Event>; NUM_CABINS] =
 		std::array::from_fn(|i| Cabin::start(i, &tx));
 
@@ -34,8 +36,10 @@ async fn main()
 	floors[0].doors.fill(0.0);
 
 	let mut used_skins = HashSet::new();
-	let mut player_visuals = HashMap::new();
+	let mut player_visuals: BTreeMap<u64, PlayerVisual> = BTreeMap::new();
 	let mut cabin_visuals = BTreeMap::new();
+
+	let mut selected_view = None;
 
 	rand::srand(macroquad::miniquad::date::now() as _);
 	loop
@@ -52,6 +56,53 @@ async fn main()
 			10.0, 100.0, 24.0, WHITE);
 
 		cabin_print_targets(cabin_visuals.values());
+
+		if is_key_pressed(KeyCode::Escape)
+		{
+			selected_view = None;
+			camera_params = saved_params;
+		}
+		else if is_key_pressed(KeyCode::Tab)
+		{
+			let player_keys: Vec<_> = player_visuals.keys().cloned().collect();
+			let reverse = is_key_down(KeyCode::LeftShift) || is_key_down(KeyCode::RightShift);
+
+			if selected_view.is_none()
+			{
+				saved_params = camera_params;
+			}
+
+			selected_view = if player_keys.is_empty()
+			{
+				None
+			}
+			else
+			{
+				match selected_view.as_ref().and_then(|current| player_keys.iter().position(|k| k == current)) {
+					Some(i) if reverse => {
+						if i == 0 {
+							None
+						} else {
+							Some(player_keys[i - 1].clone())
+						}
+					}
+					Some(i) => {
+						if i == player_keys.len() - 1 {
+							None
+						} else {
+							Some(player_keys[i + 1].clone())
+						}
+					}
+					None if reverse => Some(player_keys[player_keys.len() - 1].clone()),
+					None => Some(player_keys[0].clone()),
+				}
+			};
+
+			if selected_view.is_none()
+			{
+				camera_params = saved_params;
+			}
+		}
 
 		while let Ok(event) = rx.try_recv()
 		{
@@ -110,7 +161,16 @@ async fn main()
 
 		spawn_players(&mut used_skins, skins.len(), &tx);
 
-		camera_params.update();
+		let movement =
+			if let Some(key) = selected_view &&
+				let Some(vis) = player_visuals.get(&key)
+			{
+				camera_params.follow_player(vis);
+				false
+			}
+			else { true };
+
+		camera_params.update(movement);
 		draw_scene(cabin_visuals.values(), &floors);
 		draw_players(player_visuals.values(), &skins);
 		set_default_camera();

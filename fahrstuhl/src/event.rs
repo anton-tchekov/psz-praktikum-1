@@ -18,8 +18,8 @@ pub enum Event
 {
 	ButtonPressed(ElevatorRequest),
 	PlayerRequest(HallRequest),
-	PlayerUpdate(thread::ThreadId, PlayerVisual),
-	PlayerDespawn(thread::ThreadId),
+	PlayerUpdate(u64, PlayerVisual),
+	PlayerDespawn(u64),
 	CabinRequest(usize),
 	CabinUpdate(CabinVisual),
 	CabinArrived(usize)

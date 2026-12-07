@@ -8,6 +8,7 @@ use crate::cube::*;
 use crate::skin::*;
 use crate::render::*;
 use crate::event::*;
+use crate::threadutils::thread_id;
 
 #[derive(Copy, Clone, PartialEq)]
 pub enum PlayerState
@@ -117,7 +118,7 @@ impl Player
 		let tx = txr.clone();
 		thread::spawn(move ||
 		{
-			let thread_id = thread::current().id();
+			let thread_id = thread_id();
 			let _ = tx.send(Event::PlayerRequest(HallRequest {
 				from: floor,
 				up: player.goal_floor > floor
