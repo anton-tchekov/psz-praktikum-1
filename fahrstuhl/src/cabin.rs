@@ -98,17 +98,15 @@ impl Cabin
 						Event::RequestEntering(player_id, cabin_id, player_from) =>
 						{
 							if cabin.state == CabinState::Stopped &&
-								cabin.from == player_from
+								cabin.from == player_from &&
+								cabin.occupants < MAX_OCCUPANTS
 							{
-								if cabin.occupants < MAX_OCCUPANTS
-								{
-									cabin.occupants += 1;
-									let _ = tx.send(Event::EnteringGranted(player_id, cabin_id));
-								}
-								else
-								{
-									let _ = tx.send(Event::EnteringDenied(player_id, cabin_id));
-								}
+								cabin.occupants += 1;
+								let _ = tx.send(Event::EnteringGranted(player_id, cabin_id));
+							}
+							else
+							{
+								let _ = tx.send(Event::EnteringDenied(player_id, cabin_id));
 							}
 						}
 						Event::OccupantLeaving(_player_id, _cabin_id) =>

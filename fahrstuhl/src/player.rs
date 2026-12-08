@@ -3,6 +3,9 @@ use std::sync::mpsc;
 use std::collections::{HashSet, HashMap};
 use std::time::Duration;
 use macroquad::prelude::*;
+use ::rand::rng;
+use ::rand::RngExt;
+
 use crate::constants::*;
 use crate::cube::*;
 use crate::skin::*;
@@ -13,8 +16,10 @@ use crate::threadutils::thread_id;
 #[derive(Copy, Clone, PartialEq, Debug)]
 pub enum PlayerState
 {
+	Arrived,
 	Idle,
 	GotoCabin,
+	CheckingInside,
 	Entering,
 	Riding,
 	Leaving,
@@ -132,13 +137,13 @@ impl Player
 		{
 			let mut destination_flag = false;
 			let _ = tx.send(Event::PlayerRequest(HallRequest {
-				from: floor,
-				up: player.goal_floor > floor
+				from: player.spawn_floor,
+				up: player.goal_floor > player.spawn_floor
 			}));
 
-			let mut can_req = true;
 			let mut req_ticks = 0;
 			let mut ticks = 0;
+			let mut rng = rng();
 			loop
 			{
 				while let Ok(event) = rx_c.try_recv()
@@ -159,7 +164,8 @@ impl Player
 								floor_no == player.goal_floor
 							{
 								player.pos.y = player.goal_floor as f32 * FLOOR_HEIGHT;
-								player.target_pos = vec3(player.pos.x,
+								player.target_pos = vec3(
+									WALL + WIDTH / 2.0 + cabin_id as f32 * CABIN_STEP,
 									player.pos.y, FLOOR_D - FLOOR_BORDER);
 								player.state = PlayerState::Leaving;
 								let _ = tx.send(Event::OccupantLeaving(thread_id, player.cabin_id));
@@ -167,18 +173,20 @@ impl Player
 						}
 						Event::EnteringGranted(_player_id, _cabin_id) =>
 						{
+							let mx = WIDTH / 4.0;
+							let mz = DEPTH / 4.0;
+							let ox = rng.random_range(-mx..=mx);
+							let oz = rng.random_range(-mz..=mz);
+
 							player.state = PlayerState::Entering;
 							player.target_pos = vec3(
-								player.pos.x,
+								player.pos.x + ox,
 								player.pos.y,
-								FLOOR_D + DEPTH / 2.0);
-
-							can_req = true;
+								FLOOR_D + DEPTH / 2.0 + oz);
 						}
 						Event::EnteringDenied(_player_id, _cabin_id) =>
 						{
 							player.state = PlayerState::Idle;
-							can_req = true;
 						}
 						_ => {}
 					}
@@ -186,6 +194,28 @@ impl Player
 
 				match player.state
 				{
+					PlayerState::Arrived =>
+					{
+						if player.pos.distance(player.target_pos) < 0.3
+						{
+							player.target_pos = vec3(
+								rand::gen_range(FLOOR_BORDER, FLOOR_W - FLOOR_BORDER),
+								player.pos.y,
+								rand::gen_range(FLOOR_BORDER, FLOOR_D - FLOOR_BORDER));
+						}
+
+						if ticks - req_ticks > 10 * TICKS_PER_SEC
+						{
+							player.state = PlayerState::Idle;
+							player.spawn_floor = player.goal_floor;
+							player.goal_floor = choose_target_floor(player.spawn_floor);
+							req_ticks = ticks;
+							let _ = tx.send(Event::PlayerRequest(HallRequest {
+								from: player.spawn_floor,
+								up: player.goal_floor > player.spawn_floor
+							}));
+						}
+					}
 					PlayerState::Idle =>
 					{
 						if player.pos.distance(player.target_pos) < 0.3
@@ -200,18 +230,22 @@ impl Player
 						{
 							req_ticks = ticks;
 							let _ = tx.send(Event::PlayerRequest(HallRequest {
-								from: floor,
-								up: player.goal_floor > floor
+								from: player.spawn_floor,
+								up: player.goal_floor > player.spawn_floor
 							}));
 						}
 					}
 					PlayerState::GotoCabin =>
 					{
-						if destination_flag && can_req
+						if destination_flag
 						{
 							let _ = tx.send(Event::RequestEntering(thread_id, player.cabin_id, player.spawn_floor));
-							can_req = false;
+							player.state = PlayerState::CheckingInside;
 						}
+					}
+					PlayerState::CheckingInside =>
+					{
+						// Wait for check
 					}
 					PlayerState::Entering =>
 					{
@@ -232,9 +266,17 @@ impl Player
 					{
 						if destination_flag
 						{
-							player.target_pos = vec3(FLOOR_W / 2.0,
-								player.pos.y, 0.0);
-							player.state = PlayerState::GotoEnd;
+							if ENDLESS
+							{
+								player.state = PlayerState::Arrived;
+								req_ticks = ticks;
+							}
+							else
+							{
+								player.target_pos = vec3(FLOOR_W / 2.0,
+									player.pos.y, 0.0);
+								player.state = PlayerState::GotoEnd;
+							}
 						}
 					}
 					PlayerState::GotoEnd =>

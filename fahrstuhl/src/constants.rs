@@ -32,3 +32,5 @@ pub const INTERVAL_S: f32 = INTERVAL_MS as f32 / 1000.0;
 pub const TICKS_PER_SEC: u32 = (1.0 / INTERVAL_S) as u32;
 
 pub const MAX_OCCUPANTS: u32 = 2;
+
+pub const ENDLESS: bool = true;

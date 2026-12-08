@@ -46,28 +46,6 @@ async fn main()
 	loop
 	{
 		clear_background(BLACK);
-		draw_text("PSZ-02: Fahrstuhl", 10.0, 25.0, 30.0, WHITE);
-
-		draw_text(format!("X = {:.02} | Y = {:.02} | Z = {:.02}",
-			camera_params.pos.x, camera_params.pos.y, camera_params.pos.z),
-			10.0, 75.0, 24.0, WHITE);
-
-		draw_text(format!("Yaw = {:.02} | Pitch = {:.02}",
-			camera_params.yaw.to_degrees(), camera_params.pitch.to_degrees()),
-			10.0, 100.0, 24.0, WHITE);
-
-		draw_text(format!("Num Passengers = {}", player_visuals.len()),
-			10.0, 125.0, 24.0, WHITE);
-
-		let mut i = 0.0;
-		for (id, player) in &player_visuals
-		{
-			draw_text(format!("Player {id}: {:?}", player.state),
-				10.0, 250.0 + i, 24.0, WHITE);
-			i += 25.0;
-		}
-
-		cabin_print_targets(cabin_visuals.values());
 
 		if is_key_pressed(KeyCode::Escape)
 		{
@@ -260,6 +238,30 @@ async fn main()
 		draw_scene(cabin_visuals.values(), &floors);
 		draw_players(player_visuals.values(), &skins);
 		set_default_camera();
+
+		draw_text("PSZ-02: Fahrstuhl", 10.0, 25.0, 30.0, WHITE);
+
+		draw_text(format!("X = {:.02} | Y = {:.02} | Z = {:.02}",
+			camera_params.pos.x, camera_params.pos.y, camera_params.pos.z),
+			10.0, 75.0, 24.0, WHITE);
+
+		draw_text(format!("Yaw = {:.02} | Pitch = {:.02}",
+			camera_params.yaw.to_degrees(), camera_params.pitch.to_degrees()),
+			10.0, 100.0, 24.0, WHITE);
+
+		draw_text(format!("Num Characters = {}", player_visuals.len()),
+			10.0, 125.0, 24.0, WHITE);
+
+		let mut i = 0.0;
+		for (id, player) in &player_visuals
+		{
+			draw_text(format!("Player {id}: {:?}", player.state),
+				10.0, 250.0 + i, 24.0, WHITE);
+			i += 25.0;
+		}
+
+		cabin_print_targets(cabin_visuals.values());
+
 		next_frame().await
 	}
 }
