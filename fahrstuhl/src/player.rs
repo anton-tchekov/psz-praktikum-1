@@ -10,7 +10,7 @@ use crate::render::*;
 use crate::event::*;
 use crate::threadutils::thread_id;
 
-#[derive(Copy, Clone, PartialEq)]
+#[derive(Copy, Clone, PartialEq, Debug)]
 pub enum PlayerState
 {
 	Idle,
@@ -35,10 +35,12 @@ pub struct Player
 	pub goal_floor: usize
 }
 
+#[derive(Debug)]
 pub struct PlayerVisual
 {
 	pub pos: Vec3,
 	pub rot: f32,
+	pub walking: bool,
 	pub state: PlayerState,
 	pub cabin_id: usize,
 	pub skin_id: usize,
@@ -51,7 +53,7 @@ impl PlayerVisual
 	pub fn draw(&self, skins: &[Skin])
 	{
 		let skin = &skins[self.skin_id];
-		draw_player(self.pos, self.rot, skin.slim, &skin.texture);
+		draw_player(self.pos, self.rot, skin.slim, &skin.texture, self.walking);
 		draw_digit(self.pos + vec3(0.0, 1.0, 0.0), WHITE, self.goal_floor + 1, 0.1);
 	}
 }
@@ -134,20 +136,23 @@ impl Player
 				up: player.goal_floor > floor
 			}));
 
+			let mut can_req = true;
+			let mut req_ticks = 0;
+			let mut ticks = 0;
 			loop
 			{
 				while let Ok(event) = rx_c.try_recv()
 				{
 					match event
 					{
-						Event::CabinArrived(cabin_no, floor_no) =>
+						Event::CabinArrived(cabin_id, floor_no) =>
 						{
 							if player.state == PlayerState::Idle
 							{
 								player.target_pos = vec3(
-									WALL + WIDTH / 2.0 + cabin_no as f32 * CABIN_STEP,
+									WALL + WIDTH / 2.0 + cabin_id as f32 * CABIN_STEP,
 									player.pos.y, FLOOR_D - FLOOR_BORDER);
-								player.cabin_id = cabin_no;
+								player.cabin_id = cabin_id;
 								player.state = PlayerState::GotoCabin;
 							}
 							else if player.state == PlayerState::Riding	&&
@@ -157,7 +162,23 @@ impl Player
 								player.target_pos = vec3(player.pos.x,
 									player.pos.y, FLOOR_D - FLOOR_BORDER);
 								player.state = PlayerState::Leaving;
+								let _ = tx.send(Event::OccupantLeaving(thread_id, player.cabin_id));
 							}
+						}
+						Event::EnteringGranted(_player_id, _cabin_id) =>
+						{
+							player.state = PlayerState::Entering;
+							player.target_pos = vec3(
+								player.pos.x,
+								player.pos.y,
+								FLOOR_D + DEPTH / 2.0);
+
+							can_req = true;
+						}
+						Event::EnteringDenied(_player_id, _cabin_id) =>
+						{
+							player.state = PlayerState::Idle;
+							can_req = true;
 						}
 						_ => {}
 					}
@@ -174,16 +195,22 @@ impl Player
 								player.pos.y,
 								rand::gen_range(FLOOR_BORDER, FLOOR_D - FLOOR_BORDER));
 						}
+
+						if ticks - req_ticks > 10 * TICKS_PER_SEC
+						{
+							req_ticks = ticks;
+							let _ = tx.send(Event::PlayerRequest(HallRequest {
+								from: floor,
+								up: player.goal_floor > floor
+							}));
+						}
 					}
 					PlayerState::GotoCabin =>
 					{
-						if destination_flag
+						if destination_flag && can_req
 						{
-							player.state = PlayerState::Entering;
-							player.target_pos = vec3(
-								player.pos.x,
-								player.pos.y,
-								FLOOR_D + DEPTH / 2.0);
+							let _ = tx.send(Event::RequestEntering(thread_id, player.cabin_id, player.spawn_floor));
+							can_req = false;
 						}
 					}
 					PlayerState::Entering =>
@@ -251,6 +278,7 @@ impl Player
 					{
 						pos: player.pos,
 						rot: player.rot,
+						walking: player.walking,
 						state: player.state,
 						cabin_id: player.cabin_id,
 						skin_id: player.skin_id,
@@ -259,6 +287,7 @@ impl Player
 					}));
 
 				thread::sleep(Duration::from_millis(INTERVAL_MS));
+				ticks += 1;
 			}
 		});
 
@@ -419,7 +448,7 @@ const LAYER_OUTER: Layer = Layer {
 };
 
 fn draw_layer(pos: Vec3, rot: f32, size: f32, mut scale: f32, arm_thin: bool,
-	texture: &Texture2D, layer: &Layer)
+	texture: &Texture2D, layer: &Layer, walking: bool)
 {
 	let head_size = 8.0 * size;
 	let arm_wide = if arm_thin { 3.0 } else { 4.0 } * size;
@@ -434,7 +463,14 @@ fn draw_layer(pos: Vec3, rot: f32, size: f32, mut scale: f32, arm_thin: bool,
 	let transform = Mat4::from_translation(pos) *
 		Mat4::from_rotation_y(rot) * Mat4::from_translation(-pos);
 
-	let angle = (get_time() * 5.0).sin() as f32 * 30.0_f32.to_radians();
+	let angle = if walking
+		{
+			(get_time() * 5.0).sin() as f32 * 30.0_f32.to_radians()
+		}
+		else
+		{
+			0.0
+		};
 
 	// Legs
 	draw_cube_textured(transform, pos + vec3(-leg_width, 0.0, -leg_width / 2.0),
@@ -481,9 +517,10 @@ fn draw_layer(pos: Vec3, rot: f32, size: f32, mut scale: f32, arm_thin: bool,
 		texture, layer.head, scale);
 }
 
-pub fn draw_player(pos: Vec3, rot: f32, arm_thin: bool, texture: &Texture2D)
+pub fn draw_player(pos: Vec3, rot: f32, arm_thin: bool, texture: &Texture2D,
+	walking: bool)
 {
 	let size = 0.03;
-	draw_layer(pos, rot, size, 0.0, arm_thin, texture, &LAYER_INNER);
-	draw_layer(pos, rot, size, 0.01, arm_thin, texture, &LAYER_OUTER);
+	draw_layer(pos, rot, size, 0.0, arm_thin, texture, &LAYER_INNER, walking);
+	draw_layer(pos, rot, size, 0.01, arm_thin, texture, &LAYER_OUTER, walking);
 }

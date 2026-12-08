@@ -59,6 +59,14 @@ async fn main()
 		draw_text(format!("Num Passengers = {}", player_visuals.len()),
 			10.0, 125.0, 24.0, WHITE);
 
+		let mut i = 0.0;
+		for (id, player) in &player_visuals
+		{
+			draw_text(format!("Player {id}: {:?}", player.state),
+				10.0, 250.0 + i, 24.0, WHITE);
+			i += 25.0;
+		}
+
 		cabin_print_targets(cabin_visuals.values());
 
 		if is_key_pressed(KeyCode::Escape)
@@ -87,18 +95,18 @@ async fn main()
 						if i == 0 {
 							None
 						} else {
-							Some(player_keys[i - 1].clone())
+							Some(player_keys[i - 1])
 						}
 					}
 					Some(i) => {
 						if i == player_keys.len() - 1 {
 							None
 						} else {
-							Some(player_keys[i + 1].clone())
+							Some(player_keys[i + 1])
 						}
 					}
-					None if reverse => Some(player_keys[player_keys.len() - 1].clone()),
-					None => Some(player_keys[0].clone()),
+					None if reverse => Some(player_keys[player_keys.len() - 1]),
+					None => Some(player_keys[0])
 				}
 			};
 
@@ -110,6 +118,15 @@ async fn main()
 
 		while let Ok(event) = rx.try_recv()
 		{
+			match event
+			{
+				Event::PlayerUpdate(_, _) => {}
+				Event::CabinUpdate(_) => {},
+				_ => {
+					println!("{event:?}");
+				}
+			}
+
 			match event
 			{
 				Event::PlayerRequest(hall_req) =>
@@ -133,8 +150,17 @@ async fn main()
 					let _ = cabins[elevator_req.cabin].send(
 						Event::CabinInsideRequest(elevator_req.to));
 				}
-				Event::PlayerUpdate(thread_id, visual) =>
+				Event::PlayerUpdate(thread_id, mut visual) =>
 				{
+					if visual.state == PlayerState::Riding
+					{
+						if let Some(pv) = player_visuals.get(&thread_id)
+						{
+							// Nastiest hack ever
+							visual.pos.y = pv.pos.y;
+						}
+					}
+
 					player_visuals.insert(thread_id, visual);
 				}
 				Event::PlayerDespawn(thread_id) =>
@@ -157,7 +183,7 @@ async fn main()
 					cabin_visuals.insert(cabin.id, cabin);
 
 					// Temporarily Update Player Visuals (for smooth update)
-					for (id, player) in &mut player_visuals
+					for player in &mut player_visuals.values_mut()
 					{
 						if player.cabin_id == cabin.id &&
 							player.state == PlayerState::Riding
@@ -166,7 +192,7 @@ async fn main()
 						}
 					}
 				}
-				Event::CabinArrived(cabin_no, floor_no) =>
+				Event::CabinArrived(cabin_id, floor_no) =>
 				{
 					let floor = &mut floors[floor_no];
 					floor.indicator_up_on = false;
@@ -176,17 +202,43 @@ async fn main()
 					{
 						if player.state == PlayerState::Idle &&
 							player.spawn_floor == floor_no &&
-							let Some(sender) = players.get(&id)
+							let Some(sender) = players.get(id)
 						{
-							let _ = sender.send(Event::CabinArrived(cabin_no, floor_no));
+							let _ = sender.send(Event::CabinArrived(cabin_id, floor_no));
 						}
 						else if player.state == PlayerState::Riding &&
 							player.goal_floor == floor_no &&
-							cabin_no == player.cabin_id &&
-							let Some(sender) = players.get(&id)
+							cabin_id == player.cabin_id &&
+							let Some(sender) = players.get(id)
 						{
-							let _ = sender.send(Event::CabinArrived(cabin_no, floor_no));
+							let _ = sender.send(Event::CabinArrived(cabin_id, floor_no));
 						}
+					}
+				}
+				Event::OccupantLeaving(player_id, cabin_id) =>
+				{
+					let _ = cabins[cabin_id].send(
+						Event::OccupantLeaving(player_id, cabin_id));
+				}
+				Event::RequestEntering(player_id, cabin_id, player_from) =>
+				{
+					let _ = cabins[cabin_id].send(
+						Event::RequestEntering(player_id, cabin_id, player_from));
+				}
+				Event::EnteringGranted(player_id, cabin_id) =>
+				{
+					if let Some(sender) = players.get(&player_id)
+					{
+						let _ = sender.send(
+							Event::EnteringGranted(player_id, cabin_id));
+					}
+				}
+				Event::EnteringDenied(player_id, cabin_id) =>
+				{
+					if let Some(sender) = players.get(&player_id)
+					{
+						let _ = sender.send(
+							Event::EnteringDenied(player_id, cabin_id));
 					}
 				}
 				_ => {}

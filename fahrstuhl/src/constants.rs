@@ -4,8 +4,6 @@ pub const EPS: f32 = 0.003;
 
 pub const SPAWN_RATE: f32 = 1.2; // Hz (Average)
 
-pub const DOOR_CLOSE_TIMEOUT: f32 = 3.0;
-
 pub const NUM_CABINS: usize = 3;
 pub const NUM_FLOORS: usize = 4;
 
@@ -32,3 +30,5 @@ pub const DOOR_X: f32 = WIDTH / 6.0;
 pub const INTERVAL_MS: u64 = 20;
 pub const INTERVAL_S: f32 = INTERVAL_MS as f32 / 1000.0;
 pub const TICKS_PER_SEC: u32 = (1.0 / INTERVAL_S) as u32;
+
+pub const MAX_OCCUPANTS: u32 = 2;

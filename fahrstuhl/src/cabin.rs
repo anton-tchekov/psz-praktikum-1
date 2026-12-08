@@ -6,7 +6,7 @@ use ::rand::seq::SliceRandom;
 use crate::constants::*;
 use crate::Event;
 
-#[derive(Copy, Clone, PartialEq)]
+#[derive(Copy, Clone, PartialEq, Debug)]
 pub enum CabinState
 {
 	DoorClosing,
@@ -26,10 +26,11 @@ pub struct Cabin
 	pub move_up: bool,
 	pub floor_flags: u32,
 	ticks_stopped: u32,
-	ticks_requested: u32
+	ticks_requested: u32,
+	occupants: u32
 }
 
-#[derive(Copy, Clone)]
+#[derive(Copy, Clone, Debug)]
 pub struct CabinVisual
 {
 	pub id: usize,
@@ -38,8 +39,8 @@ pub struct CabinVisual
 	pub from: usize,
 	pub target: usize,
 	pub state: CabinState,
-	pub move_up: bool,
 	pub floor_flags: u32,
+	pub occupants: u32
 }
 
 impl Cabin
@@ -67,7 +68,8 @@ impl Cabin
 				move_up: true,
 				floor_flags: 0,
 				ticks_requested: 0,
-				ticks_stopped: 0
+				ticks_stopped: 0,
+				occupants: 0
 			};
 
 			let mut ticks = 0;
@@ -93,6 +95,29 @@ impl Cabin
 							cabin.floor_flags |= 1 << floor;
 							cabin.ticks_requested = ticks;
 						}
+						Event::RequestEntering(player_id, cabin_id, player_from) =>
+						{
+							if cabin.state == CabinState::Stopped &&
+								cabin.from == player_from
+							{
+								if cabin.occupants < MAX_OCCUPANTS
+								{
+									cabin.occupants += 1;
+									let _ = tx.send(Event::EnteringGranted(player_id, cabin_id));
+								}
+								else
+								{
+									let _ = tx.send(Event::EnteringDenied(player_id, cabin_id));
+								}
+							}
+						}
+						Event::OccupantLeaving(_player_id, _cabin_id) =>
+						{
+							if cabin.occupants > 0
+							{
+								cabin.occupants -= 1;
+							}
+						}
 						_ => {}
 					}
 				}
@@ -101,7 +126,6 @@ impl Cabin
 				{
 					CabinState::Stopped =>
 					{
-						println!("Ticks Stopped = {} Ticks = {}", cabin.ticks_stopped, ticks);
 						if (ticks - cabin.ticks_stopped > 30 * TICKS_PER_SEC) ||
 							(ticks - cabin.ticks_requested > 10 * TICKS_PER_SEC)
 						{
@@ -219,8 +243,8 @@ impl Cabin
 						from: cabin.from,
 						target: cabin.target,
 						state: cabin.state,
-						move_up: cabin.move_up,
-						floor_flags: cabin.floor_flags
+						floor_flags: cabin.floor_flags,
+						occupants: cabin.occupants
 					}));
 
 				thread::sleep(Duration::from_millis(INTERVAL_MS));
@@ -277,7 +301,7 @@ pub fn cabin_print_targets<'a>(visuals: impl IntoIterator<Item = &'a CabinVisual
 			}
 		}
 
-		draw_text(format!("Cabin {}: {}", cabin.id, s), 10.0, y, 24.0, WHITE);
+		draw_text(format!("Cabin ({}/{}) {}: {}", cabin.occupants, MAX_OCCUPANTS, cabin.id, s), 10.0, y, 24.0, WHITE);
 		y += 30.0;
 	}
 }
